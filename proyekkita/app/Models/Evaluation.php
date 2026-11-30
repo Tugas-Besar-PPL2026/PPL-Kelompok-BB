@@ -4,20 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * Model untuk tabel evaluations.
- * Penilaian (rating 1–5 dan komentar) dari satu pihak ke pihak lain setelah kesepakatan selesai.
- * Satu pihak hanya bisa menilai satu kali per kesepakatan dan penilaian tidak bisa diubah.
- */
 class Evaluation extends Model
 {
     use HasFactory;
-
-    protected $table = 'evaluations';
-
-    public const UPDATED_AT = null;
 
     protected $fillable = [
         'agreement_id',
@@ -27,25 +17,17 @@ class Evaluation extends Model
         'comment',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'rating' => 'integer',
-            'created_at' => 'datetime',
-        ];
-    }
-
-    public function agreement(): BelongsTo
+    public function agreement()
     {
         return $this->belongsTo(Agreement::class);
     }
 
-    public function reviewer(): BelongsTo
+    public function reviewer()
     {
         return $this->belongsTo(User::class, 'reviewer_id');
     }
 
-    public function reviewee(): BelongsTo
+    public function reviewee()
     {
         return $this->belongsTo(User::class, 'reviewee_id');
     }
