@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Enums\AgreementStatus;
+use App\Enums\CancellationStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Model untuk tabel agreements.
@@ -59,9 +61,17 @@ class Agreement extends Model
         return $this->hasMany(AgreementCancellation::class)->latest('created_at');
     }
 
+    /** [PBI-27/28] Permintaan pembatalan yang masih menunggu tanggapan (paling banyak satu). */
+    public function pendingCancellation(): HasOne
+    {
+        return $this->hasOne(AgreementCancellation::class)
+            ->where('status', CancellationStatus::Pending->value)
+            ->latestOfMany('id');
+    }
+
     public function progressUpdates(): HasMany
     {
-        return $this->hasMany(ProgressUpdate::class)->latest('created_at');
+        return $this->hasMany(ProgressUpdate::class)->latest('created_at')->orderByDesc('id');
     }
 
     public function submissions(): HasMany
