@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\AgreementComposeController;
+use App\Http\Controllers\AgreementController;
+use App\Http\Controllers\AgreementResponseController;
 use App\Http\Controllers\ApplicationCancellationController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CandidateApplicationController;
+use App\Http\Controllers\CandidateEvaluationController;
 use App\Http\Controllers\CandidateExperienceController;
 use App\Http\Controllers\CandidatePortfolioController;
 use App\Http\Controllers\CandidateProfileController;
@@ -15,12 +19,10 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDiscoveryController;
 use App\Http\Controllers\ProjectModerationController;
 use App\Http\Controllers\ProjectMonitoringController;
-use App\Http\Controllers\UmkmVerificationController;
-use App\Http\Controllers\SubmissionController;
-use App\Http\Controllers\AgreementComposeController;
-use App\Http\Controllers\AgreementResponseController;
-use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\PublishedProjectController;
+use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\SubmissionReviewController;
+use App\Http\Controllers\UmkmVerificationController;
 use App\Models\Project;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -174,6 +176,14 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
     Route::get('kesepakatan/{agreement}/penyerahan/{submission}/berkas', [SubmissionReviewController::class, 'file'])
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
+
+    // PBI-37: UMKM mengevaluasi kandidat setelah kesepakatan selesai
+    Route::get('kesepakatan/{agreement}/evaluasi-kandidat', [CandidateEvaluationController::class, 'create'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.evaluasi.create');
+    Route::post('kesepakatan/{agreement}/evaluasi-kandidat', [CandidateEvaluationController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.evaluasi.store');
 });
 
 // Middleware untuk admin
