@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SubmissionReviewController;
 use App\Http\Controllers\ApplicationCancellationController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\AgreementComposeController;
 use App\Http\Controllers\AgreementResponseController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\PublishedProjectController;
+use App\Http\Controllers\PaymentController;
 use App\Models\Project;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -174,6 +176,14 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
     Route::get('kesepakatan/{agreement}/penyerahan/{submission}/berkas', [SubmissionReviewController::class, 'file'])
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
+
+    // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
+    Route::get('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'index'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembayaran.index');
+    Route::post('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembayaran.store');
 });
 
 // Middleware untuk admin
