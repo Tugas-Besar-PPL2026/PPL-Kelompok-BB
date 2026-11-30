@@ -19,14 +19,6 @@ use RuntimeException;
  *     - MySQL: nama database WAJIB mengandung kata "dusk" (contoh: proyekkita_dusk).
  *     - SQLite: selalu dipaksa memakai file database/dusk.sqlite.
  *     Selain itu test dihentikan, sehingga database development tidak pernah tersentuh.
-<<<<<<< Updated upstream
- *  3. Menjalankan "migrate" biasa saja (menambah tabel/kolom baru). TIDAK pernah menjalankan migrate:fresh,
- *     truncate, atau menghapus data: database test bersifat persistent dan dipakai ulang antar-run.
- *
- * Server aplikasi yang dibuka browser harus memakai database yang sama (.env.dusk.local). Trait ini tidak lagi
- * memeriksanya lewat login Admin di browser. Helper E2E (AlurE2EProyekKita) tetap memeriksa hal itu saat akun baru
- * didaftarkan lewat UI.
-=======
  *  3. Menjalankan migrate:fresh HANYA pada database Dusk tersebut, sehingga setiap test mulai dari database kosong.
  *  4. Sekali per kelas test, memastikan SERVER aplikasi yang diakses browser memakai database yang sama.
  *     Caranya: membuat user penanda ber-ID sangat besar, lalu meminta browser login sebagai user itu.
@@ -34,7 +26,6 @@ use RuntimeException;
  *
  * Batasan: pemeriksaan penanda berdasarkan ID user. Peluang database lain kebetulan memiliki user dengan
  * ID acak 900.000.000 sampai 999.999.999 dianggap dapat diabaikan.
->>>>>>> Stashed changes
  */
 trait UsesDuskTestDatabase
 {
@@ -68,10 +59,7 @@ trait UsesDuskTestDatabase
             }
         };
     }
-<<<<<<< Updated upstream
-=======
     private static bool $duskServerVerified = false;
->>>>>>> Stashed changes
 
     /** Dipanggil otomatis oleh Laravel (setUp + nama trait) setelah aplikasi dibuat. */
     public function setUpUsesDuskTestDatabase(): void
@@ -101,10 +89,6 @@ trait UsesDuskTestDatabase
             );
         }
 
-<<<<<<< Updated upstream
-        // Hanya menyentuh database Dusk di atas, dan hanya migrasi baru (data lama tidak dihapus).
-        Artisan::call('migrate', ['--database' => $koneksi, '--force' => true]);
-=======
         // Hanya menyentuh database Dusk di atas.
         // DUSK_SIMPAN_DATA=true di .env.dusk.local: data test sebelumnya tidak dihapus (hanya menjalankan migrasi baru).
         $simpanData = filter_var(env('DUSK_SIMPAN_DATA', false), FILTER_VALIDATE_BOOL);
@@ -114,7 +98,6 @@ trait UsesDuskTestDatabase
             $this->pastikanServerMemakaiDatabaseDusk($aktif);
             self::$duskServerVerified = true;
         }
->>>>>>> Stashed changes
     }
 
     private function bersihkanSesiBrowser(): void
@@ -128,8 +111,6 @@ trait UsesDuskTestDatabase
             $browser->driver->manage()->deleteAllCookies();
         });
     }
-<<<<<<< Updated upstream
-=======
 
     private function pastikanServerMemakaiDatabaseDusk(string $database): void
     {
@@ -158,5 +139,4 @@ trait UsesDuskTestDatabase
             $penanda->delete();
         }
     }
->>>>>>> Stashed changes
 }
