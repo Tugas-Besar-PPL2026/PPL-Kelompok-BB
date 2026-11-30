@@ -127,6 +127,11 @@
                         <span class="sub">Proyek ditolak dan tidak ditampilkan kepada kandidat.</span>
                     @endif
 
+                    @if ($project->status === \App\Enums\ProjectStatus::Published)
+                        {{-- PBI-22: ubah proyek yang sudah dipublikasikan --}}
+                        <a href="{{ route('umkm.proyek.perbarui', $project) }}" class="btn o sm" dusk="ubah-proyek-{{ $project->id }}">Ubah Proyek</a>
+                    @endif
+
                     @if ($action)
                         <a href="{{ $action['url'] }}" class="{{ $action['style'] }}" dusk="{{ $action['dusk'] }}">{{ $action['label'] }}</a>
                     @endif

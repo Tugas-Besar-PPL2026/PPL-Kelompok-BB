@@ -99,7 +99,22 @@
     <div class="hint mt8">Target penyelesaian harus setelah tenggat lamaran.</div>
 </section>
 
-<section class="card" id="skema-pembayaran">
+@if (! empty($kompensasiTerkunci))
+    {{-- [PBI-22] Proyek sudah dipublikasikan: kompensasi dan termin hanya ditampilkan, tidak ikut dikirim. --}}
+    <section class="card" id="skema-pembayaran">
+        <div class="ch"><i data-lucide="wallet" class="ic" width="20" height="20"></i><h3>Skema Pembayaran</h3></div>
+        <div class="form c2">
+            <div class="fl">
+                <label for="kompensasi-terkunci">Total kompensasi per kandidat</label>
+                <div class="in">
+                    <input id="kompensasi-terkunci" value="Rp{{ number_format((float) $p->total_compensation, 0, ',', '.') }} &middot; {{ $p->paymentTerms->count() }} termin" disabled dusk="kompensasi-terkunci">
+                </div>
+                <div class="hint">Kompensasi dan termin tidak bisa diubah setelah proyek dipublikasikan.</div>
+            </div>
+        </div>
+    </section>
+    @else
+    <section class="card" id="skema-pembayaran">
     <div class="ch"><i data-lucide="wallet" class="ic" width="20" height="20"></i><h3>Skema Pembayaran</h3></div>
 
     @php
@@ -158,6 +173,7 @@
         <div>Pembayaran dilakukan langsung di luar aplikasi (transfer atau tunai). ProyekKita hanya mencatat pembayaran setiap termin dan konfirmasi penerimaan dari kandidat.</div>
     </div>
 </section>
+@endif
 
 @push('scripts')
 <script>
