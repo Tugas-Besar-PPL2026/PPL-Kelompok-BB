@@ -1,13 +1,17 @@
 {{--
     [PBI-26] Detail kesepakatan yang dipilih, dipakai halaman Kesepakatan & Progres UMKM dan Kandidat.
     Variabel: $detail (AgreementListService::detail), $role ('umkm' | 'kandidat').
-    Hanya membaca data. Bagian progres, pembayaran, dan pembatalan pada mockup dikerjakan PBI lain.
+    Hanya membaca data kecuali form Laporkan Progres Pekerjaan (PBI-29, kandidat-only).
+    Pembayaran dan pembatalan pada mockup adalah PBI lain dan tidak dibuat di sini.
+    [PBI-29] Mengambil data progresnya sendiri lewat ProgressUpdateService di bawah
+    (controller PBI-26 tidak perlu tahu soal PBI-29).
 --}}
 @php
     use App\Enums\AgreementStatus;
     use App\Support\SelectionPresenter;
 
     $agreement = $detail['agreement'];
+    $progresDetail = $role === 'kandidat' ? app(\App\Services\ProgressUpdateService::class)->page($agreement) : null;
     $status = $agreement->status;
     $stageIcon = ['done' => 'circle-check', 'current' => 'circle-dot', 'todo' => 'circle'];
     $withName = $role === 'umkm'
@@ -59,6 +63,18 @@
             </div>
         @endif
     </section>
+
+    @if ($role === 'kandidat')
+        {{-- [PBI-29] Laporkan Progres Pekerjaan: form atau kartu info bila kesepakatan tidak Aktif (A3). --}}
+        <div class="mt16">
+            @include('kandidat.kesepakatan._form-progres', [
+                'agreement' => $agreement,
+                'percentage' => $progresDetail['percentage'],
+                'hasHistory' => $progresDetail['hasHistory'],
+                'blockReason' => $progresDetail['blockReason'],
+            ])
+        </div>
+    @endif
 
     <div class="grid g21 gtop mt16">
         {{-- Ringkasan kesepakatan --}}
@@ -130,4 +146,11 @@
             @endif
         </section>
     </div>
+
+    @if ($role === 'kandidat')
+        {{-- [PBI-29 / BR-29-11] Riwayat Progres (baca saja), tampil untuk kesepakatan Aktif maupun tidak. --}}
+        <div class="mt16">
+            @include('kandidat.kesepakatan._riwayat-progres', ['history' => $progresDetail['history']])
+        </div>
+    @endif
 </div>

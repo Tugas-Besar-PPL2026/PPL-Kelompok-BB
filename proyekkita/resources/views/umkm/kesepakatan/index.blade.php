@@ -11,7 +11,9 @@
 @use('App\Enums\AgreementStatus')
 @use('App\Support\AgreementPresenter')
 @use('App\Support\SelectionPresenter')
+@push('styles')
 @include('kesepakatan._gaya')
+@endpush
 
 @section('content')
     <div class="ph">
