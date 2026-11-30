@@ -34,6 +34,36 @@ class ProjectService
             return $project;
         });
     }
+
+        /** [PBI-22] Kolom yang boleh diubah setelah proyek dipublikasikan. Kompensasi dan termin dikunci. */
+    public const PUBLISHED_FIELDS = [
+        'title', 'category_id', 'description', 'expected_output',
+        'application_deadline', 'target_completion_date', 'quota',
+    ];
+
+    /**
+     * [PBI-22] Menyimpan perubahan proyek yang sudah dipublikasikan.
+     * Status, published_at, kompensasi, termin, dan lamaran tidak disentuh.
+     * Mengembalikan false kalau tidak ada kolom yang berubah (tidak ada yang disimpan).
+     */
+    public function updatePublished(Project $project, array $data): bool
+    {
+        return DB::transaction(function () use ($project, $data) {
+            $project->fill(Arr::only($data, self::PUBLISHED_FIELDS));
+
+            $oldSkills = $project->skills()->pluck('skills.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+            $newSkills = collect($data['skills'])->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+
+            if (! $project->isDirty() && $oldSkills === $newSkills) {
+                return false;
+            }
+
+            $project->save();
+            $project->skills()->sync($newSkills);
+
+            return true;
+        });
+    }
     /**
      * Mengganti seluruh termin proyek dengan termin dari form, bernomor urut mulai 1.
      */

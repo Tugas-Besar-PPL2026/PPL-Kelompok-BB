@@ -20,9 +20,11 @@ use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\AgreementComposeController;
 use App\Http\Controllers\AgreementResponseController;
 use App\Http\Controllers\AgreementController;
+use App\Http\Controllers\PublishedProjectController;
 use App\Models\Project;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+
 
 // [FR-01] Halaman publik khusus tamu: landing, masuk, dan registrasi.
 // Pengguna yang sudah login diarahkan ke halaman awal sesuai peran (lihat redirectUsersTo di bootstrap/app.php).
@@ -128,6 +130,10 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         Route::put('proyek/{project}', [ProjectController::class, 'update'])->name('proyek.update');
         Route::get('proyek/{project}/tinjau', [ProjectController::class, 'review'])->name('proyek.review');
         Route::post('proyek/{project}/ajukan', [ProjectController::class, 'submit'])->name('proyek.submit');
+
+        // PBI-22: UMKM memperbarui proyek yang sudah dipublikasikan
+        Route::get('proyek/{project}/perbarui', [PublishedProjectController::class, 'edit'])->name('proyek.perbarui');
+        Route::put('proyek/{project}/perbarui', [PublishedProjectController::class, 'update'])->name('proyek.perbarui.simpan');
     });
 
     Route::get('seleksi', [CandidateSelectionController::class, 'index'])->name('seleksi.index');
