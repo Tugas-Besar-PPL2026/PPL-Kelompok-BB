@@ -2,15 +2,16 @@
 
 namespace Tests\Concerns;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Laravel\Dusk\Browser;
 use RuntimeException;
 
 /**
- * Pengaman database untuk Laravel Dusk (database test persistent).
+ * Pengaman database untuk Laravel Dusk.
  *
- * Masalah yang dicegah: test Dusk menulis ke database yang dipakai untuk development.
+ * Masalah yang dicegah: test Dusk menulis dan menghapus data di database yang dipakai untuk development.
  *
  * Yang dilakukan trait ini (otomatis sebelum setiap test):
  *  1. Menolak berjalan bila APP_ENV = production.
@@ -18,12 +19,22 @@ use RuntimeException;
  *     - MySQL: nama database WAJIB mengandung kata "dusk" (contoh: proyekkita_dusk).
  *     - SQLite: selalu dipaksa memakai file database/dusk.sqlite.
  *     Selain itu test dihentikan, sehingga database development tidak pernah tersentuh.
+<<<<<<< Updated upstream
  *  3. Menjalankan "migrate" biasa saja (menambah tabel/kolom baru). TIDAK pernah menjalankan migrate:fresh,
  *     truncate, atau menghapus data: database test bersifat persistent dan dipakai ulang antar-run.
  *
  * Server aplikasi yang dibuka browser harus memakai database yang sama (.env.dusk.local). Trait ini tidak lagi
  * memeriksanya lewat login Admin di browser. Helper E2E (AlurE2EProyekKita) tetap memeriksa hal itu saat akun baru
  * didaftarkan lewat UI.
+=======
+ *  3. Menjalankan migrate:fresh HANYA pada database Dusk tersebut, sehingga setiap test mulai dari database kosong.
+ *  4. Sekali per kelas test, memastikan SERVER aplikasi yang diakses browser memakai database yang sama.
+ *     Caranya: membuat user penanda ber-ID sangat besar, lalu meminta browser login sebagai user itu.
+ *     Jika server memakai database lain, user itu tidak ditemukan dan test dihentikan.
+ *
+ * Batasan: pemeriksaan penanda berdasarkan ID user. Peluang database lain kebetulan memiliki user dengan
+ * ID acak 900.000.000 sampai 999.999.999 dianggap dapat diabaikan.
+>>>>>>> Stashed changes
  */
 trait UsesDuskTestDatabase
 {
@@ -57,6 +68,10 @@ trait UsesDuskTestDatabase
             }
         };
     }
+<<<<<<< Updated upstream
+=======
+    private static bool $duskServerVerified = false;
+>>>>>>> Stashed changes
 
     /** Dipanggil otomatis oleh Laravel (setUp + nama trait) setelah aplikasi dibuat. */
     public function setUpUsesDuskTestDatabase(): void
@@ -64,8 +79,6 @@ trait UsesDuskTestDatabase
         if (app()->environment('production')) {
             throw new RuntimeException('Test Dusk tidak boleh dijalankan di environment production.');
         }
-
-        $this->siapkanPengaturanBrowser();
         $this->bersihkanSesiBrowser();
 
         $koneksi = config('database.default');
@@ -88,28 +101,62 @@ trait UsesDuskTestDatabase
             );
         }
 
+<<<<<<< Updated upstream
         // Hanya menyentuh database Dusk di atas, dan hanya migrasi baru (data lama tidak dihapus).
         Artisan::call('migrate', ['--database' => $koneksi, '--force' => true]);
-    }
+=======
+        // Hanya menyentuh database Dusk di atas.
+        // DUSK_SIMPAN_DATA=true di .env.dusk.local: data test sebelumnya tidak dihapus (hanya menjalankan migrasi baru).
+        $simpanData = filter_var(env('DUSK_SIMPAN_DATA', false), FILTER_VALIDATE_BOOL);
+        Artisan::call($simpanData ? 'migrate' : 'migrate:fresh', ['--database' => $koneksi, '--force' => true]);
 
-    /**
-     * Trait ini berjalan di tahap setUp awal, sebelum DuskTestCase menetapkan pengaturan Browser.
-     * Tetapkan sendiri dengan nilai yang sama agar pembukaan browser di sini tidak gagal.
-     */
-    private function siapkanPengaturanBrowser(): void
-    {
-        Browser::$baseUrl = method_exists($this, 'baseUrl')
-            ? $this->baseUrl()
-            : rtrim((string) config('app.url'), '/');
-        Browser::$storeScreenshotsAt = base_path('tests/Browser/screenshots');
-        Browser::$storeConsoleLogAt = base_path('tests/Browser/console');
+        if (! self::$duskServerVerified) {
+            $this->pastikanServerMemakaiDatabaseDusk($aktif);
+            self::$duskServerVerified = true;
+        }
+>>>>>>> Stashed changes
     }
 
     private function bersihkanSesiBrowser(): void
     {
+        Browser::$baseUrl = method_exists($this, 'baseUrl')
+            ? $this->baseUrl()
+            : rtrim((string) config('app.url'), '/');
+
         $this->browse(function (Browser $browser) {
             $browser->visit('/');
             $browser->driver->manage()->deleteAllCookies();
         });
     }
+<<<<<<< Updated upstream
+=======
+
+    private function pastikanServerMemakaiDatabaseDusk(string $database): void
+    {
+        $penanda = User::factory()->kandidat()->create(['id' => random_int(900000000, 999999999)]);
+
+        // Trait ini berjalan di tahap setUp awal, sebelum DuskTestCase menetapkan pengaturan Browser.
+        // Tetapkan sendiri dengan nilai yang sama agar pemeriksaan ini tidak gagal karena baseUrl kosong.
+        Browser::$baseUrl = method_exists($this, 'baseUrl') ? $this->baseUrl() : rtrim((string) config('app.url'), '/');
+        Browser::$storeScreenshotsAt = base_path('tests/Browser/screenshots');
+        Browser::$storeConsoleLogAt = base_path('tests/Browser/console');
+
+        try {
+            $this->browse(function (Browser $browser) use ($penanda) {
+                $browser->loginAs($penanda)->assertAuthenticatedAs($penanda);
+                $browser->driver->manage()->deleteAllCookies();
+            });
+        } catch (Throwable $e) {
+            throw new RuntimeException(
+                "Server aplikasi tidak memakai database Dusk ({$database}), atau server tidak dapat dijangkau (APP_URL). "
+                .'Test dihentikan agar tidak menyentuh database lain. Periksa .env.dusk.local dan server yang sedang berjalan. '
+                .'Detail: '.$e->getMessage(),
+                0,
+                $e,
+            );
+        } finally {
+            $penanda->delete();
+        }
+    }
+>>>>>>> Stashed changes
 }
