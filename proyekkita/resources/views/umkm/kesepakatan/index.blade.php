@@ -12,6 +12,7 @@
 @use('App\Support\AgreementPresenter')
 @use('App\Support\SelectionPresenter')
 @include('kesepakatan._gaya')
+@include('kesepakatan._gaya-pembatalan-progres')
 
 @section('content')
     <div class="ph">
@@ -63,6 +64,10 @@
                                 <td>
                                     <div class="nm">{{ $item->application->candidateProfile?->full_name }}</div>
                                     <div class="sub">{{ $item->application->project?->title }}</div>
+                                    @if ($item->status === AgreementStatus::Active && $item->pendingCancellation)
+                                        {{-- [PBI-27/28] penanda permintaan pembatalan yang masih menunggu --}}
+                                        <div class="pp-flag mt8" dusk="penanda-pembatalan-{{ $item->id }}"><i data-lucide="triangle-alert" class="ic" width="13" height="13"></i>{{ $item->pendingCancellation->isRequestedBy(auth()->user()) ? 'Pembatalan menunggu tanggapan' : 'Permintaan pembatalan perlu ditanggapi' }}</div>
+                                    @endif
                                 </td>
                                 <td>
                                     @if ($progress !== null)

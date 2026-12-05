@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgreementCancellationController;
 use App\Http\Controllers\AgreementComposeController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\AgreementResponseController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\CandidateSelectionController;
 use App\Http\Controllers\CandidateSkillController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\ProfilUsahaController;
+use App\Http\Controllers\ProgressUpdateController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDiscoveryController;
 use App\Http\Controllers\ProjectModerationController;
@@ -23,16 +25,13 @@ use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
 use App\Http\Controllers\UmkmVerificationController;
-use App\Models\Project;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-
 
 // [FR-01] Halaman publik khusus tamu: landing, masuk, dan registrasi.
 // Pengguna yang sudah login diarahkan ke halaman awal sesuai peran (lihat redirectUsersTo di bootstrap/app.php).
 Route::middleware('guest')->group(function () {
     Route::get('/', fn () => view('landing'))->name('landing');
-    //PBI-44: Login
+    // PBI-44: Login
     Route::get('login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('login', [AuthController::class, 'login'])->name('login.attempt');
 
@@ -46,7 +45,7 @@ Route::middleware('guest')->group(function () {
         ->name('register.store');
 });
 
-//PBI-45: logout (POST) hanya untuk pengguna yang sudah login. Logout menghapus session dan cookie, lalu redirect ke landing.
+// PBI-45: logout (POST) hanya untuk pengguna yang sudah login. Logout menghapus session dan cookie, lalu redirect ke landing.
 Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 // Middleware untuk kandidat
@@ -82,8 +81,7 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     // PBI-16: kandidat mengajukan lamaran ke proyek terbuka
     Route::post('proyek/{project}/lamaran', [ApplicationController::class, 'store'])->name('proyek.lamaran.store');
 
-
-    //PBI-17: kandidat memantau status lamaran yang diajukan
+    // PBI-17: kandidat memantau status lamaran yang diajukan
     Route::get('lamaran', [CandidateApplicationController::class, 'index'])->name('lamaran.index');
 
     // PBI-18: kandidat membatalkan lamaran
@@ -115,6 +113,24 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::post('kesepakatan/{agreement}/tanggapi', [AgreementResponseController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.tanggapi.store');
+
+    // PBI-27: kandidat mengajukan pembatalan kesepakatan aktif
+    Route::post('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.store');
+
+    // PBI-28: kandidat menanggapi permintaan pembatalan dari UMKM
+    Route::get('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'show'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.show');
+    Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.respond');
+
+    // PBI-29: kandidat melaporkan progres pekerjaan pada kesepakatan aktif
+    Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.progres.store');
 });
 
 // Middleware untuk UMKM
@@ -184,6 +200,19 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
     Route::post('kesepakatan/{agreement}/evaluasi-kandidat', [CandidateEvaluationController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.evaluasi.store');
+
+    // PBI-27: UMKM mengajukan pembatalan kesepakatan aktif
+    Route::post('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.store');
+
+    // PBI-28: UMKM menanggapi permintaan pembatalan dari kandidat
+    Route::get('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'show'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.show');
+    Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.respond');
 });
 
 // Middleware untuk admin
