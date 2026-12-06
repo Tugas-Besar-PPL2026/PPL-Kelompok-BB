@@ -24,6 +24,7 @@ use App\Http\Controllers\AgreementComposeController;
 use App\Http\Controllers\AgreementResponseController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\PublishedProjectController;
+use App\Http\Controllers\ProjectClosureController;
 use App\Models\Project;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -155,6 +156,9 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         // PBI-22: UMKM memperbarui proyek yang sudah dipublikasikan
         Route::get('proyek/{project}/perbarui', [PublishedProjectController::class, 'edit'])->name('proyek.perbarui');
         Route::put('proyek/{project}/perbarui', [PublishedProjectController::class, 'update'])->name('proyek.perbarui.simpan');
+
+        // PBI-23: UMKM menutup proyek yang sudah dipublikasikan
+        Route::patch('proyek/{project}/tutup', ProjectClosureController::class)->name('proyek.tutup');
     });
 
     Route::get('seleksi', [CandidateSelectionController::class, 'index'])->name('seleksi.index');

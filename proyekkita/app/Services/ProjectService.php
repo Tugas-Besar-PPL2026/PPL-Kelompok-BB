@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use App\Enums\ApplicationStatus;
 
 
 class ProjectService
@@ -62,6 +63,61 @@ class ProjectService
             $project->skills()->sync($newSkills);
 
             return true;
+        });
+    }
+
+        /** [PBI-23] Pilihan alasan penutupan proyek (mockup 4.5.21). */
+    public const CLOSE_REASONS = [
+        'Kuota kandidat sudah terpenuhi',
+        'Kebutuhan proyek sudah terpenuhi',
+        'Proyek dibatalkan oleh UMKM',
+        'Tidak ada pelamar yang sesuai',
+    ];
+
+    /**
+     * [PBI-23] Menutup proyek Dipublikasikan dan memberi tahu pelamar yang belum diputuskan.
+     * Mengembalikan jumlah pelamar yang diberi tahu, atau null kalau proyek sudah tidak berstatus Dipublikasikan.
+     */
+    public function close(Project $project, string $reason): ?int
+    {
+        return DB::transaction(function () use ($project, $reason) {
+            // BR-08: status hanya diubah kalau masih published, jadi penutupan ganda tidak mengirim notifikasi dua kali.
+            $updated = Project::whereKey($project->id)
+                ->where('status', ProjectStatus::Published->value)
+                ->update(['status' => ProjectStatus::Closed->value]);
+
+            if ($updated === 0) {
+                return null;
+            }
+
+            $project->loadMissing('umkmProfile');
+            $message = mb_substr(
+                "Proyek {$project->title} sudah ditutup oleh {$project->umkmProfile->business_name} dan tidak menerima lamaran baru. Alasan: {$reason}.",
+                0,
+                255
+            );
+
+            // BR-07: hanya pelamar Menunggu Keputusan dan Terpilih Sementara, masing-masing satu notifikasi.
+            $userIds = $project->applications()
+                ->whereIn('status', [ApplicationStatus::Pending->value, ApplicationStatus::Shortlisted->value])
+                ->with('candidateProfile:id,user_id')
+                ->get()
+                ->pluck('candidateProfile.user_id')
+                ->filter()
+                ->unique();
+
+            foreach ($userIds as $userId) {
+                Notification::create([
+                    'user_id' => $userId,
+                    'type' => 'proyek',
+                    'message' => $message,
+                    'related_type' => Project::class,
+                    'related_id' => $project->id,
+                    'is_read' => false,
+                ]);
+            }
+
+            return $userIds->count();
         });
     }
     /**
