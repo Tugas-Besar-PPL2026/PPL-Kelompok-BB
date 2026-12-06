@@ -165,6 +165,39 @@ class PengajuanModerasiTest extends TestCase
             ->assertSee('Ajukan untuk Moderasi');
     }
 
+    public function test_halaman_tinjau_proyek_menunggu_moderasi_tanpa_tombol_ajukan(): void
+    {
+        $project = $this->draft(['status' => ProjectStatus::PendingReview]);
+
+        $this->actingAs($this->umkm)
+            ->get(route('umkm.proyek.review', $project))
+            ->assertOk()
+            ->assertSee('Menunggu Moderasi')
+            ->assertSee('dusk="info-sudah-diajukan"', false)
+            ->assertDontSee('dusk="ajukan-moderasi"', false)
+            ->assertDontSee('dusk="kembali-ubah"', false);
+    }
+
+    public function test_target_penyelesaian_tidak_setelah_tenggat_ditolak(): void
+    {
+        $tanggal = now()->addDays(10)->toDateString();
+        $project = $this->draft(['application_deadline' => $tanggal, 'target_completion_date' => $tanggal]);
+
+        $this->actingAs($this->umkm)
+            ->put(route('umkm.proyek.update', $project), $this->payload([
+                'application_deadline' => $tanggal,
+                'target_completion_date' => $tanggal,
+                'lanjut_tinjau' => '1',
+            ]))
+            ->assertSessionHasErrors(['target_completion_date' => 'Target penyelesaian harus setelah tenggat lamaran.']);
+
+        $this->actingAs($this->umkm)
+            ->post(route('umkm.proyek.submit', $project), ['pernyataan' => '1'])
+            ->assertSessionHasErrors('ajukan');
+
+        $this->assertSame(ProjectStatus::Draft, $project->fresh()->status);
+    }
+
     /** Draf milik UMKM uji yang memenuhi semua syarat pengajuan. */
     private function draft(array $overrides = [], ?User $umkm = null): Project
     {

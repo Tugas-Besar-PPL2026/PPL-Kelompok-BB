@@ -17,6 +17,7 @@ use App\Http\Controllers\CandidateSkillController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\ProfilUsahaController;
 use App\Http\Controllers\ProgressUpdateController;
+use App\Http\Controllers\ProjectClosureController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDiscoveryController;
 use App\Http\Controllers\ProjectModerationController;
@@ -25,6 +26,8 @@ use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
 use App\Http\Controllers\UmkmVerificationController;
+use App\Models\Project;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 // [FR-01] Halaman publik khusus tamu: landing, masuk, dan registrasi.
@@ -152,6 +155,9 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         // PBI-22: UMKM memperbarui proyek yang sudah dipublikasikan
         Route::get('proyek/{project}/perbarui', [PublishedProjectController::class, 'edit'])->name('proyek.perbarui');
         Route::put('proyek/{project}/perbarui', [PublishedProjectController::class, 'update'])->name('proyek.perbarui.simpan');
+
+        // PBI-23: UMKM menutup proyek yang sudah dipublikasikan
+        Route::patch('proyek/{project}/tutup', ProjectClosureController::class)->name('proyek.tutup');
     });
 
     Route::get('seleksi', [CandidateSelectionController::class, 'index'])->name('seleksi.index');
