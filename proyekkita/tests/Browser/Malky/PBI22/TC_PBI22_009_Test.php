@@ -1,7 +1,7 @@
 <?php
 
 namespace Tests\Browser\Malky\PBI22;
-
+use App\Models\Project;
 use Laravel\Dusk\Browser;
 use Tests\Browser\Malky\UbahProyekDuskTestCase;
 
@@ -16,7 +16,7 @@ class TC_PBI22_009_Test extends UbahProyekDuskTestCase
         $umkm = $this->buatUmkmKopiNusantara();
         $project = $this->buatProyekTerbit($umkm);
         $this->buatPelamar($project);
-        $sebelum = $project->fresh()->updated_at->toDateTimeString();
+        $sebelum = $this->snapshotProyek($project);
 
         $this->browse(function (Browser $browser) use ($umkm, $project) {
             $this->bukaUbahProyek($this->masuk($browser, $umkm), $project);
@@ -28,6 +28,22 @@ class TC_PBI22_009_Test extends UbahProyekDuskTestCase
                 ->assertDontSee('Perubahan proyek disimpan.');
         });
 
-        $this->assertSame($sebelum, $project->fresh()->updated_at->toDateTimeString());
+                $this->assertSame($sebelum, $this->snapshotProyek($project), 'Data proyek berubah padahal tidak ada perubahan.');
+    }
+
+        /** Isi kolom proyek yang bisa diubah di halaman Ubah Proyek, plus keterampilannya. */
+    private function snapshotProyek(Project $project): array
+    {
+        $fresh = $project->fresh();
+
+        return [
+            'kolom' => $fresh->only([
+                'title', 'category_id', 'description', 'expected_output',
+                'quota', 'total_compensation', 'status',
+            ]),
+            'tenggat' => $fresh->application_deadline?->toDateString(),
+            'target' => $fresh->target_completion_date?->toDateString(),
+            'keterampilan' => $fresh->skills()->pluck('skills.id')->sort()->values()->all(),
+        ];
     }
 }
