@@ -127,7 +127,7 @@ abstract class DuskTestCase extends BaseTestCase
     /**
      * Create the RemoteWebDriver instance.
      */
-    
+
     protected function driver(): RemoteWebDriver
     {
         $options = (new ChromeOptions)->addArguments(collect([
@@ -142,6 +142,14 @@ abstract class DuskTestCase extends BaseTestCase
                 //'--headless=new',
             ]);
         })->all());
+
+        // Matikan Password Manager dan cek kebocoran password supaya pop-up "Change your password" tidak menutupi halaman saat test.
+        $options->addArguments(['--disable-features=PasswordLeakDetection,PasswordCheck', '--disable-save-password-bubble']);
+        $options->setExperimentalOption('prefs', [
+            'credentials_enable_service' => false,
+            'profile.password_manager_enabled' => false,
+            'profile.password_manager_leak_detection' => false,
+        ]);
 
         if ($binary = static::resolveBrowserBinary()) {
             $options->setBinary($binary);

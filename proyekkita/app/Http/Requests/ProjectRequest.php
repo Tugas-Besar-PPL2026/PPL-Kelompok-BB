@@ -13,6 +13,15 @@ class ProjectRequest extends FormRequest
         return $this->user()?->isUmkm() ?? false;
     }
 
+        /** Browser mengirim baris baru textarea sebagai \r\n. Disamakan jadi \n agar isian yang tidak diubah tidak dianggap berubah. */
+    protected function prepareForValidation(): void
+    {
+        $this->merge(collect(['description', 'expected_output'])
+            ->filter(fn ($key) => is_string($this->input($key)))
+            ->mapWithKeys(fn ($key) => [$key => str_replace("\r\n", "\n", $this->input($key))])
+            ->all());
+    }
+
     public function rules(): array
     {
         return [
