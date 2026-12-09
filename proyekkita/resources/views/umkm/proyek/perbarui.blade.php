@@ -1,4 +1,4 @@
-{{-- [PBI-22 / FR-06] Ubah Proyek yang sudah dipublikasikan, mockup 4.5.17 (tanpa panel Pelamar yang Diberi Tahu, PBI-42). --}}
+{{-- [PBI-22 / FR-06] Ubah Proyek yang sudah dipublikasikan, mockup 4.5.17. Panel Pelamar yang Diberi Tahu dari PBI-42. --}}
 @extends('layouts.app')
 @section('title', 'Ubah Proyek')
 
@@ -62,7 +62,61 @@
                         <div class="hint mt8">{{ $acceptedCount }} kandidat sudah diterima, jadi kuota minimal {{ $acceptedCount }}.</div>
                     @endif
                 </section>
+
+                {{-- [PBI-42] Pelamar yang Diberi Tahu: muncul saat ada perubahan material (mockup 4.5.17, panel kanan bawah) --}}
+                <section class="card mt16" dusk="panel-pelamar">
+                    <div class="ch"><i data-lucide="bell-ring" class="ic" width="20" height="20"></i><h3>Pelamar yang Diberi Tahu</h3></div>
+                    <p class="sub" id="pelamar-tanpa-material" dusk="pelamar-tanpa-material">Belum ada perubahan material. Pelamar tidak akan diberi tahu.</p>
+
+                    @if ($pelamarAktif->isEmpty())
+                        <p class="sub" id="pelamar-tanpa-aktif" dusk="pelamar-tanpa-aktif" hidden>Belum ada pelamar aktif, jadi tidak ada notifikasi yang dikirim.</p>
+                    @else
+                        <div id="pelamar-diberi-tahu" hidden>
+                            <p dusk="jumlah-penerima">{{ $pelamarAktif->count() }} pelamar akan diberi tahu setelah perubahan disimpan.</p>
+                            <div dusk="daftar-penerima">
+                                @foreach ($pelamarAktif as $application)
+                                    <div class="between mt8" dusk="penerima-{{ $application->id }}">
+                                        <span>{{ $application->candidateProfile?->full_name ?: $application->candidateProfile?->user?->name }}</span>
+                                        <span class="bd {{ $application->status->badge() }}">{{ $application->status->label() }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="sub mt12">Pratinjau pesan</div>
+                            <div class="al info mt8">
+                                <i data-lucide="bell" class="ic" width="19" height="19"></i>
+                                <div id="pratinjau-pesan" dusk="pratinjau-pesan"></div>
+                            </div>
+                        </div>
+                    @endif
+                </section>
             </div>
+
+                {{-- [PBI-42] Pelamar yang Diberi Tahu: muncul saat ada perubahan material (mockup 4.5.17, panel kanan bawah) --}}
+                <section class="card mt16" dusk="panel-pelamar">
+                    <div class="ch"><i data-lucide="bell-ring" class="ic" width="20" height="20"></i><h3>Pelamar yang Diberi Tahu</h3></div>
+                    <p class="sub" id="pelamar-tanpa-material" dusk="pelamar-tanpa-material">Belum ada perubahan material. Pelamar tidak akan diberi tahu.</p>
+
+                    @if ($pelamarAktif->isEmpty())
+                        <p class="sub" id="pelamar-tanpa-aktif" dusk="pelamar-tanpa-aktif" hidden>Belum ada pelamar aktif, jadi tidak ada notifikasi yang dikirim.</p>
+                    @else
+                        <div id="pelamar-diberi-tahu" hidden>
+                            <p dusk="jumlah-penerima">{{ $pelamarAktif->count() }} pelamar akan diberi tahu setelah perubahan disimpan.</p>
+                            <div dusk="daftar-penerima">
+                                @foreach ($pelamarAktif as $application)
+                                    <div class="between mt8" dusk="penerima-{{ $application->id }}">
+                                        <span>{{ $application->candidateProfile?->full_name ?: $application->candidateProfile?->user?->name }}</span>
+                                        <span class="bd {{ $application->status->badge() }}">{{ $application->status->label() }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="sub mt12">Pratinjau pesan</div>
+                            <div class="al info mt8">
+                                <i data-lucide="bell" class="ic" width="19" height="19"></i>
+                                <div id="pratinjau-pesan" dusk="pratinjau-pesan"></div>
+                            </div>
+                        </div>
+                    @endif
+                </section>
         </div>
     </form>
 @endsection
@@ -74,6 +128,11 @@
     if (!form) return;
 
     const asli = @json($asli);
+
+    // [PBI-42] Nama kolom material di pesan dan nama usaha, sama dengan ProjectService::materialChangeMessage().
+    const labelMaterial = @json(\App\Services\ProjectService::MATERIAL_FIELDS);
+    const namaUsaha = @json($namaUsaha);
+
     const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const tanggal = v => v ? new Date(v + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
     const skills = () => [...form.querySelectorAll('[name="skills[]"]:checked')];
@@ -91,8 +150,33 @@
     };
     const wadah = key => (key === 'skills' ? form.querySelector('[name="skills[]"]') : form.elements[key])?.closest('.fl');
 
+        // [PBI-42] Isi pesan sama persis dengan notifikasi yang dikirim, dipotong 255 karakter.
+    function pesanNotifikasi(kolom) {
+        const teks = 'Proyek ' + form.title.value.trim() + ' diperbarui oleh ' + namaUsaha + ': '
+            + kolom.map(key => labelMaterial[key]).join(', ') + '. Buka detail proyek untuk melihat perubahan.';
+        return Array.from(teks).slice(0, 255).join('');
+    }
+
+    // [PBI-42] Panel Pelamar yang Diberi Tahu mengikuti kolom material yang berubah.
+    function perbaruiPanelPelamar(berubah) {
+        const kolom = Object.keys(labelMaterial).filter(key => berubah.includes(key));
+        const adaMaterial = kolom.length > 0;
+
+        document.getElementById('pelamar-tanpa-material').hidden = adaMaterial;
+
+        const tanpaAktif = document.getElementById('pelamar-tanpa-aktif');
+        if (tanpaAktif) tanpaAktif.hidden = !adaMaterial;
+
+        const diberiTahu = document.getElementById('pelamar-diberi-tahu');
+        if (diberiTahu) {
+            diberiTahu.hidden = !adaMaterial;
+            document.getElementById('pratinjau-pesan').textContent = adaMaterial ? pesanNotifikasi(kolom) : '';
+        }
+    }
+
     function perbarui() {
         const daftar = [];
+        const berubahKeys = [];
 
         Object.keys(asli).forEach(key => {
             const [nilai, tampil] = sekarang[key]();
@@ -104,6 +188,7 @@
             fl.querySelector('[data-sebelumnya]')?.remove();
 
             if (berubah) {
+                berubahKeys.push(key);
                 fl.querySelector('label').insertAdjacentHTML('beforeend', ` <span class="bd warn" data-diubah dusk="diubah-${key}">Diubah</span>`);
                 fl.insertAdjacentHTML('beforeend', `<div class="hint" data-sebelumnya dusk="sebelumnya-${key}">Sebelumnya: ${esc(asli[key].tampil)}</div>`);
                 daftar.push(`<div class="mt12" dusk="perubahan-${key}">
@@ -115,6 +200,7 @@
 
         document.getElementById('daftar-perubahan').innerHTML = daftar.join('');
         document.getElementById('ringkasan-kosong').hidden = daftar.length > 0;
+        perbaruiPanelPelamar(berubahKeys);
     }
 
     form.addEventListener('input', perbarui);
