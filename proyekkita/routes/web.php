@@ -26,19 +26,15 @@ use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
 use App\Http\Controllers\UmkmVerificationController;
-use App\Models\Project;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 // [FR-01] Halaman publik khusus tamu: landing, masuk, dan registrasi.
-// Pengguna yang sudah login diarahkan ke halaman awal sesuai peran (lihat redirectUsersTo di bootstrap/app.php).
 Route::middleware('guest')->group(function () {
     Route::get('/', fn () => view('landing'))->name('landing');
     // PBI-44: Login
     Route::get('login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('login', [AuthController::class, 'login'])->name('login.attempt');
 
-    // {role}: umkm | kandidat. Peran lain (termasuk admin) tidak cocok dengan route ini dan menghasilkan 404.
     // PBI-43: Registrasi
     Route::get('daftar/{role}', [AuthController::class, 'showRegister'])
         ->whereIn('role', ['umkm', 'kandidat'])
@@ -48,7 +44,7 @@ Route::middleware('guest')->group(function () {
         ->name('register.store');
 });
 
-// PBI-45: logout (POST) hanya untuk pengguna yang sudah login. Logout menghapus session dan cookie, lalu redirect ke landing.
+// PBI-45: logout (POST) hanya untuk pengguna yang sudah login.
 Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 // Middleware untuk kandidat
@@ -109,7 +105,7 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->whereNumber('agreement')
         ->name('kesepakatan.show');
 
-    // PBI-25: kandidat menanggapi kesepakatan (setujui / tolak dengan alasan)
+    // PBI-25: kandidat menanggapi kesepakatan
     Route::get('kesepakatan/{agreement}/tanggapi', [AgreementResponseController::class, 'show'])
         ->whereNumber('agreement')
         ->name('kesepakatan.tanggapi');
@@ -188,7 +184,7 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->whereNumber('agreement')
         ->name('kesepakatan.show');
 
-    // PBI-32: UMKM meninjau hasil pekerjaan (setujui / minta revisi) dan mengunduh berkas penyerahan
+    // PBI-32: UMKM meninjau hasil pekerjaan dan mengunduh berkas penyerahan
     Route::get('kesepakatan/{agreement}/tinjau', [SubmissionReviewController::class, 'index'])
         ->whereNumber('agreement')
         ->name('kesepakatan.tinjau.index');
@@ -200,6 +196,7 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->name('kesepakatan.penyerahan.berkas');
 
     // PBI-37: UMKM mengevaluasi kandidat setelah kesepakatan selesai
+    Route::get('evaluasi', [CandidateEvaluationController::class, 'index'])->name('evaluasi.index');
     Route::get('kesepakatan/{agreement}/evaluasi-kandidat', [CandidateEvaluationController::class, 'create'])
         ->whereNumber('agreement')
         ->name('kesepakatan.evaluasi.create');

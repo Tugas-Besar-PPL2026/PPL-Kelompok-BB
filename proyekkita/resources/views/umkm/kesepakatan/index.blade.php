@@ -12,7 +12,7 @@
 @use('App\Support\AgreementPresenter')
 @use('App\Support\SelectionPresenter')
 @include('kesepakatan._gaya')
-@include('kesepakatan._gaya-pembatalan-progres')
+@includeIf('kesepakatan._gaya-pembatalan-progres')
 
 @section('content')
     <div class="ph">
