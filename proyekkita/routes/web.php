@@ -14,13 +14,14 @@ use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\CandidateSelectionController;
 use App\Http\Controllers\CandidateSkillController;
 use App\Http\Controllers\MasterDataController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfilUsahaController;
+use App\Http\Controllers\ProgressUpdateController;
 use App\Http\Controllers\ProjectClosureController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDiscoveryController;
 use App\Http\Controllers\ProjectModerationController;
 use App\Http\Controllers\ProjectMonitoringController;
-use App\Http\Controllers\ProgressUpdateController;
 use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
@@ -205,6 +206,15 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
 
+        // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
+    Route::get('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'index'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembayaran.index');
+
+    Route::post('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembayaran.store');
+
     // PBI-27: UMKM mengajukan pembatalan kesepakatan aktif
     Route::post('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'store'])
         ->whereNumber('agreement')
@@ -214,6 +224,7 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
     Route::get('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'show'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembatalan.show');
+
     Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembatalan.respond');
