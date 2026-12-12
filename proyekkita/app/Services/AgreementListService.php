@@ -117,6 +117,7 @@ class AgreementListService
             'application.candidateProfile',
             'application.project.umkmProfile',
             'application.project.paymentTerms',
+            'progressUpdates',
         ]);
 
         $project = $agreement->application->project;

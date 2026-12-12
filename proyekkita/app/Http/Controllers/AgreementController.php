@@ -19,11 +19,15 @@ use Illuminate\View\View;
  * Hak akses: UMKM pemilik proyek (AgreementPolicy::manage), kandidat pemilik lamaran (AgreementPolicy::respond).
  * Bukan pemilik -> 403. ID tidak ada -> 404. Draf tidak pernah terlihat oleh kandidat (404).
  * Draf dibuka di halaman Susun Kesepakatan (PBI-24); kesepakatan Dikirim dibuka kandidat di halaman Tanggapi (PBI-25).
- * Fitur progres, pembayaran, dan pembatalan pada mockup adalah PBI lain dan tidak dibuat di sini.
+ * Pembayaran dan pembatalan pada mockup adalah PBI lain dan tidak dibuat di sini.
+ * [PBI-29] Laporkan Progres Pekerjaan dan Riwayat Progres disisipkan oleh kesepakatan._detail sendiri
+ * (lihat ProgressUpdateService::page), controller ini tidak perlu tahu soal PBI-29.
  */
 class AgreementController extends Controller
 {
-    public function __construct(private AgreementListService $agreements) {}
+    public function __construct(
+        private AgreementListService $agreements,
+    ) {}
 
     public function umkmIndex(Request $request): View
     {

@@ -11,7 +11,10 @@
 @use('App\Enums\AgreementStatus')
 @use('App\Support\AgreementPresenter')
 @use('App\Support\SelectionPresenter')
+@push('styles')
 @include('kesepakatan._gaya')
+@endpush
+@include('kesepakatan._gaya-pembatalan-progres')
 
 @section('content')
     <div class="ph">
@@ -52,6 +55,10 @@
                             <span class="bd {{ $item->status->badge() }}">{{ $item->status->label() }}</span>
                         </div>
                         <div class="sub mt8">{{ $item->application->project?->umkmProfile?->business_name }} · tenggat {{ SelectionPresenter::date($item->deadline) }}</div>
+                        @if ($item->status === AgreementStatus::Active && $item->pendingCancellation)
+                            {{-- [PBI-27/28] penanda permintaan pembatalan yang masih menunggu --}}
+                            <div class="pp-flag mt8" dusk="penanda-pembatalan-{{ $item->id }}"><i data-lucide="triangle-alert" class="ic" width="13" height="13"></i>{{ $item->pendingCancellation->isRequestedBy(auth()->user()) ? 'Pembatalan menunggu tanggapan' : 'Permintaan pembatalan perlu ditanggapi' }}</div>
+                        @endif
                         @if ($progress !== null)
                             <div class="prow"><div class="prog"><i style="width:{{ $progress }}%"></i></div><span class="small num">{{ $progress }}%</span></div>
                         @endif

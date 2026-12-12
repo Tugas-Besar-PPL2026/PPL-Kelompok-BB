@@ -1,6 +1,9 @@
 <?php
 
-use App\Http\Controllers\SubmissionReviewController;
+use App\Http\Controllers\AgreementCancellationController;
+use App\Http\Controllers\AgreementComposeController;
+use App\Http\Controllers\AgreementController;
+use App\Http\Controllers\AgreementResponseController;
 use App\Http\Controllers\ApplicationCancellationController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
@@ -11,18 +14,18 @@ use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\CandidateSelectionController;
 use App\Http\Controllers\CandidateSkillController;
 use App\Http\Controllers\MasterDataController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfilUsahaController;
+use App\Http\Controllers\ProgressUpdateController;
+use App\Http\Controllers\ProjectClosureController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDiscoveryController;
 use App\Http\Controllers\ProjectModerationController;
 use App\Http\Controllers\ProjectMonitoringController;
-use App\Http\Controllers\UmkmVerificationController;
-use App\Http\Controllers\SubmissionController;
-use App\Http\Controllers\AgreementComposeController;
-use App\Http\Controllers\AgreementResponseController;
-use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\PublishedProjectController;
-use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\SubmissionReviewController;
+use App\Http\Controllers\UmkmVerificationController;
 use App\Models\Project;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -102,6 +105,11 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
 
+    // PBI-29: kandidat melaporkan progres pekerjaan (tampil di kandidat.kesepakatan.show, PBI-26)
+    Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.progres.store');
+
     // PBI-26: kandidat melihat daftar, detail, dan status kesepakatan
     Route::get('kesepakatan', [AgreementController::class, 'candidateIndex'])->name('kesepakatan.index');
     Route::get('kesepakatan/{agreement}', [AgreementController::class, 'candidateShow'])
@@ -115,6 +123,24 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::post('kesepakatan/{agreement}/tanggapi', [AgreementResponseController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.tanggapi.store');
+
+    // PBI-27: kandidat mengajukan pembatalan kesepakatan aktif
+    Route::post('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.store');
+
+    // PBI-28: kandidat menanggapi permintaan pembatalan dari UMKM
+    Route::get('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'show'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.show');
+    Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.respond');
+
+    // PBI-29: kandidat melaporkan progres pekerjaan pada kesepakatan aktif
+    Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.progres.store');
 });
 
 // Middleware untuk UMKM
@@ -136,6 +162,9 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         // PBI-22: UMKM memperbarui proyek yang sudah dipublikasikan
         Route::get('proyek/{project}/perbarui', [PublishedProjectController::class, 'edit'])->name('proyek.perbarui');
         Route::put('proyek/{project}/perbarui', [PublishedProjectController::class, 'update'])->name('proyek.perbarui.simpan');
+
+        // PBI-23: UMKM menutup proyek yang sudah dipublikasikan
+        Route::patch('proyek/{project}/tutup', ProjectClosureController::class)->name('proyek.tutup');
     });
 
     Route::get('seleksi', [CandidateSelectionController::class, 'index'])->name('seleksi.index');
@@ -177,13 +206,28 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
 
-    // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
+        // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
     Route::get('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'index'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembayaran.index');
+
     Route::post('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembayaran.store');
+
+    // PBI-27: UMKM mengajukan pembatalan kesepakatan aktif
+    Route::post('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.store');
+
+    // PBI-28: UMKM menanggapi permintaan pembatalan dari kandidat
+    Route::get('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'show'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.show');
+
+    Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembatalan.respond');
 });
 
 // Middleware untuk admin
