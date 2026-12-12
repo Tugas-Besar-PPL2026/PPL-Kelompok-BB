@@ -2,8 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Agreement;
+use App\Models\Application;
 use App\Models\Notification;
+use App\Models\Project;
+use App\Models\UmkmProfile;
 use App\Models\User;
+use App\Support\NotificationPresenter;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -21,7 +26,15 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class NotificationService
 {
-    public const PER_PAGE = 15;
+    /** [TC-PBI41-001] 20 notifikasi per halaman. */
+    public const PER_PAGE = 20;
+
+    /** Panjang maksimal kolom notifications.message. */
+    public const MAX_MESSAGE = 255;
+
+    public const EMPTY_MESSAGE = 'Belum ada notifikasi.';
+
+    public const EMPTY_FILTER_MESSAGE = 'Tidak ada notifikasi untuk filter ini.';
 
     /** Nilai query string ?status= yang dikenali. */
     public const FILTER_ALL = 'semua';
@@ -42,7 +55,24 @@ class NotificationService
 
     public const NOTHING_READ_MESSAGE = 'Tidak ada notifikasi yang sudah dibaca untuk dihapus.';
 
-    public const RELATED_UNAVAILABLE_MESSAGE = 'Halaman aktivitas terkait tidak tersedia untuk notifikasi ini.';
+    /** [TC-PBI41-008] Data yang ditunjuk notifikasi sudah dihapus atau tidak lagi dapat diakses. */
+    public const RELATED_UNAVAILABLE_MESSAGE = 'Data terkait notifikasi ini sudah tidak tersedia.';
+
+    /**
+     * [TC-PBI41-012] Membuat satu notifikasi. Pesan dipotong 255 karakter (per karakter, bukan byte).
+     * Bila dipanggil di dalam DB::transaction, notifikasi ikut dibatalkan saat transaksi gagal.
+     */
+    public function send(User|int $user, string $type, string $message, ?string $relatedType = null, ?int $relatedId = null): Notification
+    {
+        return Notification::create([
+            'user_id' => $user instanceof User ? $user->id : $user,
+            'type' => $type,
+            'message' => mb_substr($message, 0, self::MAX_MESSAGE),
+            'related_type' => $relatedType,
+            'related_id' => $relatedId,
+            'is_read' => false,
+        ]);
+    }
 
     /** Menormalkan nilai filter dari query string; nilai tak dikenal dianggap "semua". */
     public function normalizeFilter(?string $filter): string
@@ -50,8 +80,14 @@ class NotificationService
         return in_array($filter, [self::FILTER_UNREAD, self::FILTER_READ], true) ? $filter : self::FILTER_ALL;
     }
 
-    /** Daftar notifikasi milik pengguna sesuai filter, terbaru di atas. */
-    public function paginate(User $user, string $filter, int $perPage = self::PER_PAGE): LengthAwarePaginator
+    /** [TC-PBI41-004] Jenis Aktivitas dari query string ?jenis=; nilai tak dikenal dianggap semua jenis (null). */
+    public function normalizeType(?string $type): ?string
+    {
+        return is_string($type) && array_key_exists($type, NotificationPresenter::types()) ? $type : null;
+    }
+
+    /** Daftar notifikasi milik pengguna sesuai filter status dan jenis, terbaru di atas. */
+    public function paginate(User $user, string $filter, int $perPage = self::PER_PAGE, ?string $type = null): LengthAwarePaginator
     {
         $query = $this->ownedBy($user);
 
@@ -60,6 +96,10 @@ class NotificationService
             self::FILTER_READ => $query->where('is_read', true),
             default => null,
         };
+
+        if ($type !== null) {
+            $this->whereType($query, $type);
+        }
 
         return $query
             ->orderByDesc('created_at')
@@ -114,6 +154,84 @@ class NotificationService
     public function deleteRead(User $user): int
     {
         return $this->ownedBy($user)->where('is_read', true)->delete();
+    }
+
+    /**
+     * [TC-PBI41-005..008] Halaman tujuan notifikasi untuk pengguna ini, atau null bila data terkait sudah tidak
+     * ada / tidak lagi dapat diakses.
+     *   - Kesepakatan  : detail kesepakatan sesuai peran
+     *   - Lamaran      : UMKM -> Seleksi Kandidat proyek terkait (/umkm/seleksi?proyek={id}); kandidat -> Lamaran Saya
+     *   - Proyek       : Admin -> Moderasi Proyek dengan proyek terpilih (/admin/moderasi-proyek?project={id});
+     *                    kandidat -> detail proyek; UMKM -> Proyek Saya
+     *   - Profil UMKM  : UMKM -> Profil Usaha; Admin -> detail verifikasi
+     */
+    public function targetUrl(Notification $notification, User $user): ?string
+    {
+        $id = $notification->related_id;
+        $role = $user->role->value;
+
+        return match (NotificationPresenter::relatedKey($notification->related_type)) {
+            'agreement' => ($agreement = $id ? Agreement::find($id) : null) && $user->can('participate', $agreement)
+                ? route($role.'.kesepakatan.show', $agreement)
+                : null,
+            'application' => $this->applicationUrl($id ? Application::with('project.umkmProfile', 'candidateProfile')->find($id) : null, $user),
+            'project' => $this->projectUrl($id ? Project::find($id) : null, $user),
+            'umkm_profile' => match (true) {
+                $user->isUmkm() => route('umkm.profil.edit'),
+                $user->isAdmin() && $id && UmkmProfile::whereKey($id)->exists() => route('admin.verifikasi.show', $id),
+                default => null,
+            },
+            default => null,
+        };
+    }
+
+    private function applicationUrl(?Application $application, User $user): ?string
+    {
+        if ($application === null) {
+            return null;
+        }
+
+        if ($user->isUmkm()) {
+            return (int) $application->project?->umkmProfile?->user_id === (int) $user->id
+                ? route('umkm.seleksi.index', ['proyek' => $application->project_id])
+                : null;
+        }
+
+        return $user->isKandidat() && (int) $application->candidateProfile?->user_id === (int) $user->id
+            ? route('kandidat.lamaran.index')
+            : null;
+    }
+
+    private function projectUrl(?Project $project, User $user): ?string
+    {
+        return match (true) {
+            $project === null => null,
+            $user->isAdmin() => route('admin.moderasi.index', ['project' => $project->id]),
+            $user->isKandidat() => route('kandidat.proyek.show', $project),
+            $user->isUmkm() => (int) $project->umkmProfile?->user_id === (int) $user->id ? route('umkm.proyek.index') : null,
+            default => null,
+        };
+    }
+
+    /** Filter jenis di database, sama dengan label yang tampil (NotificationPresenter::category()). */
+    private function whereType(Builder $query, string $type): void
+    {
+        $like = fn (string $keyword) => '%'.mb_strtolower($keyword).'%';
+
+        $query->where(function (Builder $any) use ($type, $like) {
+            foreach (NotificationPresenter::rulesFor($type) as $rule) {
+                $any->orWhere(function (Builder $one) use ($rule, $like) {
+                    $one->where(fn (Builder $m) => $m
+                        ->whereRaw('LOWER(type) LIKE ?', [$like($rule['keyword'])])
+                        ->orWhereRaw("LOWER(COALESCE(related_type, '')) LIKE ?", [$like($rule['keyword'])]));
+
+                    foreach ($rule['exclude'] as $other) {
+                        $one->whereRaw('LOWER(type) NOT LIKE ?', [$like($other)])
+                            ->whereRaw("LOWER(COALESCE(related_type, '')) NOT LIKE ?", [$like($other)]);
+                    }
+                });
+            }
+        });
     }
 
     private function ownedBy(User $user): Builder

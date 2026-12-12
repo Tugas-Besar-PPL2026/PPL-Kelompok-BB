@@ -5,10 +5,10 @@
     </a>
 
     <div class="tright">
-        <a href="{{ Route::has('notifikasi.index') ? route('notifikasi.index') : '#' }}" class="bell" title="Notifikasi">
+        <a href="{{ Route::has('notifikasi.index') ? route('notifikasi.index') : '#' }}" class="bell" title="Notifikasi" dusk="lonceng-notifikasi">
             <i data-lucide="bell" class="ic" width="21" height="21"></i>
             @if ($navUnread > 0)
-                <b>{{ $navUnread > 99 ? '99+' : $navUnread }}</b>
+                <b dusk="badge-lonceng">{{ $navUnread > 99 ? '99+' : $navUnread }}</b>
             @endif
         </a>
 

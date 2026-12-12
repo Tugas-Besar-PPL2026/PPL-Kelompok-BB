@@ -29,7 +29,8 @@ class NotificationController extends Controller
     {
         $user = $request->user();
         $filter = $this->notifications->normalizeFilter($request->query('status'));
-        $items = $this->notifications->paginate($user, $filter);
+        $type = $this->notifications->normalizeType($request->query('jenis'));
+        $items = $this->notifications->paginate($user, $filter, NotificationService::PER_PAGE, $type);
 
         // Mis. setelah menghapus item terakhir di halaman terakhir: kembali ke halaman terakhir yang masih ada.
         if ($items->isEmpty() && $items->currentPage() > 1 && $items->lastPage() >= 1) {
@@ -38,6 +39,8 @@ class NotificationController extends Controller
 
         return view('notifikasi.index', [
             'filter' => $filter,
+            'type' => $type,
+            'types' => NotificationPresenter::types(),
             'items' => $items,
             'counts' => $this->notifications->counts($user),
             'tabs' => [
@@ -50,8 +53,9 @@ class NotificationController extends Controller
 
     public function open(Request $request, int $notification): RedirectResponse
     {
+        // Notifikasi selalu ditandai dibaca, termasuk bila data terkaitnya sudah tidak ada (TC-PBI41-008).
         $item = $this->notifications->markRead($request->user(), $notification);
-        $link = NotificationPresenter::link($item, $request->user());
+        $link = $this->notifications->targetUrl($item, $request->user());
 
         return $link !== null
             ? redirect()->to($link)
