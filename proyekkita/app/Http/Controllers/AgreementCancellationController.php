@@ -3,15 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AgreementStatus;
+use App\Enums\CancellationStatus;
 use App\Exceptions\AgreementNotAllowedException;
 use App\Http\Requests\AgreementCancellationRequest;
 use App\Http\Requests\CancellationResponseRequest;
 use App\Models\Agreement;
+use App\Models\AgreementCancellation;
 use App\Services\AgreementCancellationService;
 use App\Support\AgreementPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Throwable;
 
@@ -49,29 +50,31 @@ class AgreementCancellationController extends Controller
             ->with('success', "Pengajuan pembatalan berhasil dikirim dan menunggu tanggapan {$counterpart}.");
     }
 
-    public function show(Request $request, Agreement $agreement): View|RedirectResponse
+    /**
+     * Halaman Permintaan Pembatalan untuk satu pengajuan. Bukan pihak kesepakatan, atau pengajuan bukan milik
+     * kesepakatan ini -> 404 (TC-PBI28-011). Form tanggapan hanya tampil bagi pihak lain selama pengajuan masih
+     * menunggu; selain itu halaman tampil baca saja (keputusan, catatan, waktu tanggapan) (TC-PBI28-006).
+     */
+    public function show(Request $request, Agreement $agreement, AgreementCancellation $cancellation): View
     {
-        Gate::authorize('participate', $agreement);
-        abort_if($agreement->status === AgreementStatus::Draft, 404);
+        $this->ensureBelongs($request, $agreement, $cancellation);
 
         $agreement->load([
-            'pendingCancellation.requester',
+            'pendingCancellation',
             'application.candidateProfile',
             'application.project.umkmProfile',
             'application.project.paymentTerms',
             'payments.paymentTerm',
         ]);
+        $cancellation->load('requester');
 
-        if (! $this->cancellations->canRespond($request->user(), $agreement)) {
-            return $this->toDetail($request, $agreement)
-                ->with('warning', AgreementCancellationService::NOTHING_PENDING_MESSAGE);
-        }
-
-        $cancellation = $agreement->pendingCancellation;
+        $canRespond = $cancellation->status === CancellationStatus::Pending
+            && $this->cancellations->canRespond($request->user(), $agreement);
         $project = $agreement->application->project;
 
         return view('kesepakatan.pembatalan', [
             'role' => $this->role($request),
+            'canRespond' => $canRespond,
             'agreement' => $agreement,
             'cancellation' => $cancellation,
             'project' => $project,
@@ -87,21 +90,34 @@ class AgreementCancellationController extends Controller
         ]);
     }
 
-    public function respond(CancellationResponseRequest $request, Agreement $agreement): RedirectResponse
+    /**
+     * "Kirim Tanggapan". Setelah disimpan (atau ditolak karena sudah ditanggapi), kembali ke halaman pengajuan
+     * yang kini tampil baca saja beserta pesannya.
+     */
+    public function respond(CancellationResponseRequest $request, Agreement $agreement, AgreementCancellation $cancellation): RedirectResponse
     {
-        abort_if($agreement->status === AgreementStatus::Draft, 404);
+        $this->ensureBelongs($request, $agreement, $cancellation);
+        $back = redirect()->route($this->role($request).'.kesepakatan.pembatalan.show', [$agreement, $cancellation]);
 
         try {
             $request->approving()
-                ? $this->cancellations->approve($request->user(), $agreement, $request->note())
-                : $this->cancellations->reject($request->user(), $agreement, $request->note());
+                ? $this->cancellations->approve($request->user(), $agreement, $request->note(), $cancellation)
+                : $this->cancellations->reject($request->user(), $agreement, $request->note(), $cancellation);
         } catch (AgreementNotAllowedException $e) {
-            return $this->toDetail($request, $agreement)->with('error', $e->getMessage());
+            return $back->with('error', $e->getMessage());
         }
 
-        return $this->toDetail($request, $agreement)->with('success', $request->approving()
-            ? 'Pembatalan disetujui. Kesepakatan kini berstatus Dibatalkan.'
-            : 'Pembatalan ditolak. Kesepakatan tetap Aktif.');
+        return $back->with('success', $request->approving()
+            ? AgreementCancellationService::APPROVED_MESSAGE
+            : AgreementCancellationService::REJECTED_RESPONSE_MESSAGE);
+    }
+
+    /** Pengguna harus pihak kesepakatan dan pengajuan harus milik kesepakatan ini; selain itu 404. */
+    private function ensureBelongs(Request $request, Agreement $agreement, AgreementCancellation $cancellation): void
+    {
+        abort_unless($request->user()?->can('participate', $agreement), 404);
+        abort_if($agreement->status === AgreementStatus::Draft, 404);
+        abort_unless((int) $cancellation->agreement_id === (int) $agreement->id, 404);
     }
 
     private function role(Request $request): string

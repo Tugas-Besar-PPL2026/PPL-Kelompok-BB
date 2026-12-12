@@ -13,7 +13,8 @@ use Laravel\Dusk\Browser;
 use Tests\Browser\Cerin\KesepakatanDuskTestCase;
 
 /**
- * Dasar test Dusk PBI-27 (Mengajukan Pembatalan Kesepakatan) milik Aisyah.
+ * Dasar test Dusk PBI-27 (Mengajukan Pembatalan Kesepakatan) milik Aisyah. Juga dipakai PBI-28
+ * lewat TanggapanPembatalanDuskTestCase.
  * File ini BUKAN Test Case (nama file tidak berakhiran Test.php).
  *
  * Mewarisi KesepakatanDuskTestCase milik Cerin, sehingga seluruh precondition dibuat LEWAT UI BROWSER:
@@ -63,10 +64,12 @@ abstract class PembatalanDuskTestCase extends KesepakatanDuskTestCase
      *
      * @return array{umkm: array, proyek: array, daftar: list<array{kandidat: array, lamaran: int, kesepakatan: int}>, kandidat: array, kesepakatan: int}
      */
-    protected function siapkanKesepakatanAktif(Browser $browser, int $jumlah = 1): array
+    protected function siapkanKesepakatanAktif(Browser $browser, int $jumlah = 1, ?array $nominalTermin = null): array
     {
         $umkm = $this->siapkanUmkmTerverifikasi($browser, 'UMKM');
-        $proyek = $this->siapkanProyekTerbit($browser, $umkm, self::LABEL_PROYEK, max($jumlah, 1), true);
+        $proyek = $nominalTermin === null
+            ? $this->siapkanProyekTerbit($browser, $umkm, self::LABEL_PROYEK, max($jumlah, 1), true)
+            : $this->siapkanProyekTermin($browser, $umkm, self::LABEL_PROYEK, max($jumlah, 1), $nominalTermin);
 
         $daftar = [];
         for ($i = 1; $i <= $jumlah; $i++) {
@@ -80,6 +83,73 @@ abstract class PembatalanDuskTestCase extends KesepakatanDuskTestCase
             'kandidat' => $daftar[0]['kandidat'],
             'kesepakatan' => $daftar[0]['kesepakatan'],
         ];
+    }
+
+    /**
+     * Seperti buatProyek() milik Cerin, tetapi dengan skema pembayaran Bertahap sesuai $nominal
+     * (mis. [1000000, 1500000] atau 3 termin), lalu Admin menyetujuinya. Semua lewat UI.
+     *
+     * @param  list<int>  $nominal  nominal tiap termin; total kompensasi = jumlahnya
+     * @return array{id: int, judul: string, kuota: int, keterampilan: string}
+     */
+    protected function siapkanProyekTermin(Browser $browser, array $umkm, string $label, int $kuota, array $nominal): array
+    {
+        $proyek = $this->persiapan("buat proyek {$label} dengan ".count($nominal).' termin', function () use ($browser, $umkm, $label, $kuota, $nominal) {
+            $judul = "{$this->kodeTc} {$label} {$this->stempel}";
+
+            $this->masuk($browser, $umkm);
+            $browser->clickLink('Proyek Saya')
+                ->waitFor('@buat-proyek', 20)
+                ->click('@buat-proyek')
+                ->waitForLocation('/umkm/proyek/buat', 20);
+
+            $kategori = $browser->script("return [...document.querySelectorAll('#category_id option')].map(o => o.value).filter(v => v !== '')[0] || null;")[0];
+            $this->assertNotNull($kategori, 'Tidak ada kategori aktif pada data master.');
+            $keterampilan = $browser->script("const l = document.querySelector('label.pick[dusk^=\"skill-\"]'); return l ? {dusk: l.getAttribute('dusk'), nama: l.innerText.trim()} : null;")[0];
+            $this->assertNotNull($keterampilan, 'Tidak ada keterampilan aktif pada data master.');
+
+            $browser->type('title', $judul)
+                ->select('category_id', (string) $kategori)
+                ->click('@'.$keterampilan['dusk'])
+                ->type('description', "Proyek uji otomatis {$this->kodeTc} untuk pengujian pembatalan kesepakatan.")
+                ->type('expected_output', "Hasil pekerjaan uji {$this->kodeTc}");
+
+            $browser->script([
+                "document.getElementById('application_deadline').value = '".now()->addDays(30)->toDateString()."';",
+                "document.getElementById('target_completion_date').value = '".now()->addDays(60)->toDateString()."';",
+            ]);
+            $browser->clear('quota')->type('quota', (string) $kuota);
+
+            $browser->type('total_compensation', (string) array_sum($nominal))
+                ->click('@cara-bertahap')
+                ->waitUntil("document.querySelectorAll('#tabel-termin tbody tr').length >= 2", 10);
+            for ($baris = 3; $baris <= count($nominal); $baris++) {
+                $browser->click('@tambah-termin')
+                    ->waitUntil("document.querySelectorAll('#tabel-termin tbody tr').length >= {$baris}", 10);
+            }
+            foreach (array_values($nominal) as $i => $jumlah) {
+                $baris = $i + 1;
+                $browser->type("#tabel-termin tbody tr:nth-child({$baris}) [name$=\"[condition]\"]", "Pembayaran termin {$baris} sesuai kemajuan pekerjaan")
+                    ->type("#tabel-termin tbody tr:nth-child({$baris}) .term-amount", (string) $jumlah);
+            }
+
+            $browser->script('window.scrollTo(0, 0);');
+            $browser->click('@tinjau-ajukan')
+                ->waitForText('Syarat Pengajuan', 20)
+                ->check('@pernyataan')
+                ->click('@ajukan-moderasi')
+                ->waitForText('Proyek diajukan dan menunggu moderasi admin.', 20);
+
+            preg_match('#/umkm/proyek/(\d+)/tinjau#', (string) $browser->driver->getCurrentURL(), $m);
+            $this->assertNotEmpty($m[1] ?? null, 'ID proyek tidak ditemukan pada URL halaman tinjau.');
+            $this->keluar($browser);
+
+            return ['id' => (int) $m[1], 'judul' => $judul, 'kuota' => $kuota, 'keterampilan' => $keterampilan['nama']];
+        });
+
+        $this->setujuiProyek($browser, $proyek);
+
+        return $proyek;
     }
 
     /** Pihak $akun mengajukan pembatalan lewat dialog di detail kesepakatan. Diakhiri logout. */

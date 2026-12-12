@@ -61,7 +61,7 @@
             </div>
         </div>
         <div class="pp-btns">
-            <a href="{{ route($role.'.kesepakatan.pembatalan.show', $agreement) }}" class="btn p" dusk="tanggapi-pembatalan">
+            <a href="{{ route($role.'.kesepakatan.pembatalan.show', [$agreement, $pending]) }}" class="btn p" dusk="tanggapi-pembatalan">
                 <i data-lucide="reply" class="ic" width="16" height="16"></i>Tanggapi Permintaan Pembatalan
             </a>
         </div>
@@ -90,6 +90,8 @@
                         @if (filled($item->response_note))
                             <div class="t3">Catatan tanggapan: {{ $item->response_note }}</div>
                         @endif
+                        {{-- [PBI-28] Halaman Permintaan Pembatalan versi baca saja --}}
+                        <div class="t3"><a href="{{ route($role.'.kesepakatan.pembatalan.show', [$agreement, $item]) }}" dusk="lihat-pembatalan-{{ $item->id }}">Lihat permintaan pembatalan</a></div>
                     </div>
                 @endforeach
             </div>

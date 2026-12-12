@@ -3,21 +3,23 @@
     Data dari AgreementCancellationController@show. Hanya untuk pihak LAIN dari pengaju, selama permintaan
     masih menunggu tanggapan dan kesepakatan masih Aktif.
 
-    Variabel: $role, $agreement, $cancellation, $project, $candidate, $umkm, $requesterName, $requesterIsUmkm,
+    Variabel: $role, $canRespond, $agreement, $cancellation, $project, $candidate, $umkm, $requesterName, $requesterIsUmkm,
               $code, $terms, $payments, $deadline, $progress
-    Form mengirim `keputusan` (setujui|tolak) dan `catatan` ke route {role}.kesepakatan.pembatalan.respond.
+    Form mengirim `decision` (approved|rejected) dan `catatan` ke route {role}.kesepakatan.pembatalan.respond.
     Tidak ada pilihan yang dipilih otomatis, sehingga pengguna harus memilih sendiri.
+    Bila pengajuan sudah ditanggapi (atau pengguna adalah pengajunya), halaman tampil baca saja (TC-PBI28-006).
 --}}
 @extends('layouts.app')
 @section('title', 'Permintaan Pembatalan Kesepakatan')
 
+@use('App\Enums\CancellationStatus')
 @use('App\Enums\PaymentStatus')
 @use('App\Support\AgreementPresenter')
 @use('App\Support\SelectionPresenter')
 @include('kesepakatan._gaya-pembatalan-progres')
 
 @php
-    $choice = old('keputusan');
+    $choice = old('decision');
     $requesterLabel = $requesterIsUmkm ? 'UMKM' : 'Kandidat';
     $paymentsByTerm = $payments->keyBy('payment_term_id');
 @endphp
@@ -51,7 +53,7 @@
                     </div>
                 </div>
                 <span class="bd {{ $cancellation->status->badge() }}" dusk="status-pembatalan">
-                    <i data-lucide="clock" class="ic" width="13" height="13"></i>{{ $cancellation->status->label() }}
+                    <i data-lucide="{{ $cancellation->status === CancellationStatus::Pending ? 'clock' : 'check' }}" class="ic" width="13" height="13"></i>{{ $cancellation->status->label() }}
                 </span>
             </div>
 
@@ -87,24 +89,42 @@
         <div class="ks-stack">
             {{-- Tanggapan --}}
             <section class="card" dusk="panel-tanggapan-pembatalan">
-                <div class="ch"><i data-lucide="reply" class="ic" width="20" height="20"></i><h3>Tanggapan Anda</h3></div>
+                <div class="ch"><i data-lucide="reply" class="ic" width="20" height="20"></i><h3>{{ $canRespond ? 'Tanggapan Anda' : 'Tanggapan' }}</h3></div>
 
-                <form method="POST" action="{{ route($role.'.kesepakatan.pembatalan.respond', $agreement) }}" class="form" novalidate dusk="form-tanggapan-pembatalan" data-tanggapan-pembatalan>
+                @if (! $canRespond)
+                    {{-- Baca saja: pengajuan sudah ditanggapi, atau menunggu tanggapan pihak lain. --}}
+                    <dl class="pp-kv" dusk="tanggapan-baca-saja">
+                        <dt>Keputusan</dt>
+                        <dd><span class="bd {{ $cancellation->status->badge() }}" dusk="keputusan-tanggapan">{{ $cancellation->status->label() }}</span></dd>
+                        @if ($cancellation->status !== CancellationStatus::Pending)
+                            <dt>Catatan</dt>
+                            <dd dusk="catatan-tanggapan">{{ filled($cancellation->response_note) ? $cancellation->response_note : '-' }}</dd>
+                            <dt>Waktu tanggapan</dt>
+                            <dd dusk="waktu-tanggapan">{{ $cancellation->responded_at ? SelectionPresenter::dateTime($cancellation->responded_at) : '-' }}</dd>
+                        @endif
+                    </dl>
+                    <div class="mt16">
+                        <a href="{{ route($role.'.kesepakatan.show', $agreement) }}" class="btn o" dusk="kembali-ke-kesepakatan">
+                            <i data-lucide="arrow-left" class="ic" width="16" height="16"></i>Kembali ke Kesepakatan
+                        </a>
+                    </div>
+                @else
+                <form method="POST" action="{{ route($role.'.kesepakatan.pembatalan.respond', [$agreement, $cancellation]) }}" class="form" novalidate dusk="form-tanggapan-pembatalan" data-tanggapan-pembatalan>
                     @csrf
 
                     <div class="opts" role="radiogroup" aria-label="Tanggapan pembatalan">
                         <label class="opt" dusk="opsi-setujui-pembatalan">
-                            <input type="radio" name="keputusan" value="setujui" @checked($choice === 'setujui')>
+                            <input type="radio" name="decision" value="approved" @checked($choice === 'approved')>
                             <span class="rd"></span>
                             <span><b>Setujui pembatalan</b><span class="d">Kesepakatan dibatalkan.</span></span>
                         </label>
                         <label class="opt" dusk="opsi-tolak-pembatalan">
-                            <input type="radio" name="keputusan" value="tolak" @checked($choice === 'tolak')>
+                            <input type="radio" name="decision" value="rejected" @checked($choice === 'rejected')>
                             <span class="rd"></span>
                             <span><b>Tolak pembatalan</b><span class="d">Kesepakatan tetap aktif.</span></span>
                         </label>
                     </div>
-                    @error('keputusan') <div class="hint err" dusk="galat-keputusan">{{ $message }}</div> @enderror
+                    @error('decision') <div class="hint err" dusk="galat-keputusan">{{ $message }}</div> @enderror
 
                     <div class="fl">
                         <label for="catatan">Catatan tanggapan</label>
@@ -125,6 +145,7 @@
                     </div>
                     <div class="sub">Pihak yang mengajukan, waktu, alasan, dan keputusan Anda akan dicatat.</div>
                 </form>
+                @endif
             </section>
 
             {{-- Kesepakatan terkait --}}
