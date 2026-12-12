@@ -20,10 +20,22 @@ class PBI34TestCase1Test extends DuskTestCase
             // 2. Login sebagai UMKM lalu buka halaman pembayaran termin
             $this->masukSebagaiUmkm($browser);
             $this->bukaHalamanPembayaranTermin($browser, $agreementId)
+                // Informasi kesepakatan
                 ->assertSee($data['judul'])
+                ->assertSee($data['kandidat']['nama'])
+                // Daftar termin beserta nominalnya
                 ->assertSee('Daftar Termin & Status Pembayaran')
-                ->assertSee('Catat Pembayaran Termin')
-                ->assertSee('Belum Dibayar');
+                ->assertSeeIn('table', 'Termin 1')
+                ->assertSeeIn('table', 'Dibayar setelah hasil pekerjaan diterima')
+                ->assertSeeIn('table', 'Rp 1.500.000')
+                ->assertSeeIn('table', 'Belum Dibayar')
+                ->assertSee('Catat Pembayaran Termin');
+
+            $this->assertNotSame(
+                '',
+                $this->ambilNilaiTerminPertama($browser),
+                'Tidak ada termin yang bisa dipilih untuk dicatat.'
+            );
 
             $this->keluar($browser);
         });
