@@ -7,6 +7,7 @@ use App\Models\Agreement;
 use App\Models\PaymentTerm;
 use App\Services\PaymentRecordingService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -18,7 +19,10 @@ class PaymentController extends Controller
 
     public function index(Agreement $agreement): View
     {
-        $agreement->load(['application.project.paymentTerms', 'application.candidate', 'payments.paymentTerm']);
+        // Hanya UMKM pemilik proyek yang boleh membuka halaman ini.
+        Gate::authorize('manage', $agreement);
+
+        $agreement->load(['application.project.paymentTerms', 'application.candidateProfile', 'payments.paymentTerm']);
 
         $terms = $agreement->application?->project?->paymentTerms?->sortBy('term_number')->values() ?? collect();
         $paymentsByTerm = $agreement->payments->keyBy('payment_term_id');
@@ -32,6 +36,8 @@ class PaymentController extends Controller
 
     public function store(StorePaymentRequest $request, Agreement $agreement): RedirectResponse
     {
+        Gate::authorize('manage', $agreement);
+
         $agreement->load('application.project');
         $paymentTerm = PaymentTerm::query()->findOrFail($request->integer('payment_term_id'));
 
@@ -44,7 +50,7 @@ class PaymentController extends Controller
             );
 
             return redirect()
-                ->route('kesepakatan.pembayaran.index', $agreement)
+                ->route('umkm.kesepakatan.pembayaran.index', $agreement)
                 ->with('success', "Pembayaran Termin {$paymentTerm->term_number} beserta bukti transfer berhasil dicatat.");
         } catch (InvalidArgumentException $e) {
             return back()
