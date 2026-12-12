@@ -38,7 +38,14 @@ use Illuminate\Support\Facades\DB;
 class AgreementCancellationService
 {
     public const NOT_ACTIVE_MESSAGE = 'Pembatalan hanya dapat diajukan untuk kesepakatan yang berstatus Aktif.';
-    public const ALREADY_PENDING_MESSAGE = 'Masih ada permintaan pembatalan yang menunggu tanggapan.';
+    /** [PBI-27 / TC-PBI27-007, 017] Pesan penolakan pengajuan menurut status kesepakatan. */
+    public const NOT_YET_ACTIVE_MESSAGE = 'Kesepakatan belum aktif sehingga belum dapat dibatalkan.';
+    public const REJECTED_MESSAGE = 'Kesepakatan ditolak sehingga tidak perlu dibatalkan.';
+    public const COMPLETED_MESSAGE = 'Kesepakatan sudah selesai dan tidak dapat dibatalkan.';
+    public const CANCELLED_MESSAGE = 'Kesepakatan sudah dibatalkan.';
+    public const ALREADY_PENDING_MESSAGE = 'Masih ada pengajuan pembatalan yang menunggu tanggapan.';
+    /** [PBI-27 / TC-PBI27-018] Penyimpanan gagal di tengah transaksi (seluruh perubahan dibatalkan). */
+    public const SAVE_FAILED_MESSAGE = 'Pengajuan pembatalan gagal disimpan. Silakan coba lagi.';
     public const REASON_REQUIRED_MESSAGE = 'Alasan pembatalan wajib diisi.';
     public const NOTHING_PENDING_MESSAGE = 'Tidak ada permintaan pembatalan yang menunggu tanggapan.';
     public const OWN_REQUEST_MESSAGE = 'Anda tidak dapat menanggapi permintaan pembatalan yang Anda ajukan sendiri.';
@@ -57,8 +64,9 @@ class AgreementCancellationService
         $cancellation = DB::transaction(function () use ($user, $agreement, $reason) {
             $locked = $this->lockAgreement($agreement);
 
-            if ($locked->status !== AgreementStatus::Active) {
-                throw new AgreementNotAllowedException(self::NOT_ACTIVE_MESSAGE);
+            // Status dibaca ulang dari baris yang dikunci, sehingga perubahan status saat dialog terbuka ikut terdeteksi.
+            if ($message = $this->notActiveMessage($locked->status)) {
+                throw new AgreementNotAllowedException($message);
             }
 
             $hasPending = AgreementCancellation::query()
@@ -81,7 +89,7 @@ class AgreementCancellationService
             $this->notify(
                 $this->counterpartUserId($locked, $user),
                 'cancellation_requested',
-                $this->partyName($locked, $user).' mengajukan pembatalan kesepakatan '.AgreementPresenter::code($locked).'.',
+                $this->partyName($locked, $user).' mengajukan pembatalan kesepakatan proyek '.$locked->application->project?->title.'.',
                 $locked->id,
             );
 
@@ -159,6 +167,28 @@ class AgreementCancellationService
 
             return $cancellation;
         });
+    }
+
+    /** [PBI-27] Pesan bila kesepakatan tidak dapat diajukan pembatalannya; null bila status Aktif. */
+    public function notActiveMessage(AgreementStatus $status): ?string
+    {
+        return match ($status) {
+            AgreementStatus::Active => null,
+            AgreementStatus::Draft, AgreementStatus::Sent => self::NOT_YET_ACTIVE_MESSAGE,
+            AgreementStatus::Rejected => self::REJECTED_MESSAGE,
+            AgreementStatus::Completed => self::COMPLETED_MESSAGE,
+            AgreementStatus::Cancelled => self::CANCELLED_MESSAGE,
+        };
+    }
+
+    /** Nama pihak LAIN dari sudut pandang $user (UMKM -> nama kandidat, kandidat -> nama usaha UMKM). */
+    public function counterpartName(Agreement $agreement, User $user): string
+    {
+        $agreement->loadMissing(['application.candidateProfile', 'application.project.umkmProfile']);
+
+        return $user->isUmkm()
+            ? (string) ($agreement->application->candidateProfile?->full_name ?? 'Kandidat')
+            : (string) ($agreement->application->project?->umkmProfile?->business_name ?? 'UMKM');
     }
 
     /** Pengguna ini adalah pihak lain yang perlu menanggapi permintaan pembatalan yang menunggu. */
