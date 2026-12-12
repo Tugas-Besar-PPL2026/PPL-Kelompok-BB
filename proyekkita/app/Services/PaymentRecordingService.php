@@ -55,6 +55,7 @@ class PaymentRecordingService
                 'paid_at' => $data['paid_at'],
                 'reference_number' => $data['reference_number'] ?? null,
                 'proof_file' => $proofPath,
+                'candidate_note' => null,
             ];
 
             if ($existing) {

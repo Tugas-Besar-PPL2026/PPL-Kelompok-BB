@@ -68,6 +68,11 @@
                             @else
                                 <span class="badge grey">Belum Dibayar</span>
                             @endif
+
+                            @if ($payment?->status?->value === 'reported' && $payment->candidate_note)
+                                <div class="err-text"><b>Laporan kandidat:</b> {{ $payment->candidate_note }}</div>
+                                <div class="err-text">Periksa transfer, lalu catat ulang pembayaran lewat formulir di bawah.</div>
+                            @endif
                         </td>
                         <td>{{ $payment?->paid_at ? $payment->paid_at->format('d/m/Y') : '-' }}</td>
                         <td>{{ $payment?->reference_number ?? '-' }}</td>
