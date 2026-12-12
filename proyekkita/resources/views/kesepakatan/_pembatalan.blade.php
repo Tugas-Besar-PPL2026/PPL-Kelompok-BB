@@ -27,6 +27,8 @@
     $counterpartName = $role === 'umkm' ? $detail['candidate']?->full_name : $detail['umkm']?->business_name;
     $cancelErrors = $errors->getBag('pembatalan');
     $partyLabel = fn ($c) => $c->requester?->isUmkm() ? 'UMKM' : 'Kandidat';
+    // [PBI-27] Nama pengaju: nama usaha bila UMKM, nama lengkap bila kandidat.
+    $requesterName = fn ($c) => $c->requester?->isUmkm() ? $detail['umkm']?->business_name : $detail['candidate']?->full_name;
 @endphp
 
 @include('kesepakatan._gaya-pembatalan-progres')
@@ -36,8 +38,13 @@
         <div class="al warn mt16" dusk="info-pembatalan-menunggu">
             <i data-lucide="clock" class="ic" width="18" height="18"></i>
             <div>
-                <b>Permintaan pembatalan menunggu tanggapan {{ $counterpart }}</b>
-                <span class="d">Diajukan {{ SelectionPresenter::dateTime($pending->created_at) }}. Alasan: {{ $pending->reason }}</span>
+                <b>Pengajuan pembatalan menunggu tanggapan {{ $counterpart }}</b>
+                <span class="d">
+                    Status: <span class="bd {{ $pending->status->badge() }}" dusk="status-pengajuan-pembatalan">{{ $pending->status->label() }}</span><br>
+                    Diajukan oleh <span dusk="pengaju-pembatalan">{{ $requesterName($pending) }}</span>
+                    pada <span dusk="waktu-pengajuan-pembatalan">{{ SelectionPresenter::dateTime($pending->created_at) }}</span>.<br>
+                    Alasan: <span class="pp-note" dusk="alasan-pengajuan-pembatalan">{{ $pending->reason }}</span>
+                </span>
             </div>
         </div>
     @elseif ($isActive && $pending)
@@ -45,7 +52,12 @@
             <i data-lucide="triangle-alert" class="ic" width="18" height="18"></i>
             <div>
                 <b>{{ $counterpartName }} mengajukan pembatalan kesepakatan</b>
-                <span class="d">Diajukan {{ SelectionPresenter::dateTime($pending->created_at) }}. Pembatalan hanya berlaku jika Anda menyetujuinya.</span>
+                <span class="d">
+                    Status: <span class="bd {{ $pending->status->badge() }}" dusk="status-pengajuan-pembatalan">{{ $pending->status->label() }}</span><br>
+                    Diajukan <span dusk="waktu-pengajuan-pembatalan">{{ SelectionPresenter::dateTime($pending->created_at) }}</span>.
+                    Pembatalan hanya berlaku jika Anda menyetujuinya.<br>
+                    Alasan: <span class="pp-note" dusk="alasan-pengajuan-pembatalan">{{ $pending->reason }}</span>
+                </span>
             </div>
         </div>
         <div class="pp-btns">
@@ -132,7 +144,7 @@
                     <div class="mf">
                         <button type="button" class="btn o" data-pembatalan-close dusk="batal-dialog-pembatalan">Batal</button>
                         <button type="submit" class="btn rf" dusk="kirim-pembatalan">
-                            <i data-lucide="send" class="ic" width="16" height="16"></i>Ajukan Pembatalan
+                            <i data-lucide="send" class="ic" width="16" height="16"></i>Kirim Pengajuan
                         </button>
                     </div>
                 </form>

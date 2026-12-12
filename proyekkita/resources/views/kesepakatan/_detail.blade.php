@@ -144,6 +144,9 @@
                     </a>
                 </div>
             @endif
+
+            {{-- [PBI-27/28] Ajukan / tanggapi pembatalan dan riwayatnya --}}
+            @include('kesepakatan._pembatalan', ['detail' => $detail, 'role' => $role])
         </section>
     </div>
 

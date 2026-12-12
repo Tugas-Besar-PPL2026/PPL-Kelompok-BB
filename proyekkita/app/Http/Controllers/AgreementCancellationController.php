@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * [PBI-27, PBI-28 / FR-12] Pembatalan kesepakatan (UMKM atau Kandidat).
@@ -22,7 +23,7 @@ use Illuminate\View\View;
  *   respond (PBI-28): tombol "Kirim Tanggapan" (setujui | tolak dengan catatan)
  *
  * Controller yang sama dipakai di grup route UMKM (umkm.*) dan Kandidat (kandidat.*); prefiks route
- * ditentukan dari peran pengguna. Bukan pihak kesepakatan -> 403. Draf -> 404.
+ * ditentukan dari peran pengguna. Pengajuan oleh bukan pihak kesepakatan -> 404 (AgreementCancellationRequest).
  */
 class AgreementCancellationController extends Controller
 {
@@ -30,16 +31,22 @@ class AgreementCancellationController extends Controller
 
     public function store(AgreementCancellationRequest $request, Agreement $agreement): RedirectResponse
     {
-        abort_if($agreement->status === AgreementStatus::Draft, 404);
-
+        // Status (termasuk Draf) diperiksa di service agar setiap status mendapat pesan yang jelas (TC-PBI27-007).
         try {
             $this->cancellations->request($request->user(), $agreement, $request->reason());
         } catch (AgreementNotAllowedException $e) {
-            return $this->toDetail($request, $agreement)->with('error', $e->getMessage());
+            return $this->toDetail($request, $agreement->refresh())->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            // DB::transaction sudah membatalkan semua perubahan: tidak ada pengajuan maupun notifikasi (TC-PBI27-018).
+            report($e);
+
+            return $this->toDetail($request, $agreement)->with('error', AgreementCancellationService::SAVE_FAILED_MESSAGE);
         }
 
+        $counterpart = $this->cancellations->counterpartName($agreement, $request->user());
+
         return $this->toDetail($request, $agreement)
-            ->with('success', 'Permintaan pembatalan berhasil diajukan. Pembatalan berlaku setelah disetujui pihak lain.');
+            ->with('success', "Pengajuan pembatalan berhasil dikirim dan menunggu tanggapan {$counterpart}.");
     }
 
     public function show(Request $request, Agreement $agreement): View|RedirectResponse
@@ -102,8 +109,19 @@ class AgreementCancellationController extends Controller
         return $request->user()->isUmkm() ? 'umkm' : 'kandidat';
     }
 
+    /**
+     * Kembali ke halaman kesepakatan. Draf (UMKM) dan Menunggu Persetujuan (kandidat) langsung diarahkan ke
+     * halaman akhirnya, karena halaman detail akan me-redirect lagi dan pesan flash hilang di redirect kedua.
+     */
     private function toDetail(Request $request, Agreement $agreement): RedirectResponse
     {
-        return redirect()->to(route($this->role($request).'.kesepakatan.show', $agreement).'#detail-kesepakatan');
+        $role = $this->role($request);
+
+        return match (true) {
+            $role === 'umkm' && $agreement->status === AgreementStatus::Draft => redirect()->route('umkm.kesepakatan.edit', $agreement),
+            $role === 'kandidat' && $agreement->status === AgreementStatus::Draft => redirect()->route('kandidat.kesepakatan.index'),
+            $role === 'kandidat' && $agreement->status === AgreementStatus::Sent => redirect()->route('kandidat.kesepakatan.tanggapi', $agreement),
+            default => redirect()->to(route($role.'.kesepakatan.show', $agreement).'#detail-kesepakatan'),
+        };
     }
 }
