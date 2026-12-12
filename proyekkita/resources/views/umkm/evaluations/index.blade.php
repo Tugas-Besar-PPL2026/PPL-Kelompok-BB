@@ -12,13 +12,13 @@
 </head>
 <body class="bg-[#F8FAFC] text-[#0F172A] antialiased">
 @php
-    $businessName = $umkmProfile->business_name ?? (Auth::user()->name ?? 'UMKM');
+    $businessName = $umkmProfile->business_name ?? (Auth::user()->name ?? 'Sweet Crumbs Bakery');
     $initials = collect(explode(' ', trim($businessName)))
         ->filter()
         ->take(2)
         ->map(fn ($part) => strtoupper(mb_substr($part, 0, 1)))
         ->implode('');
-    $initials = $initials !== '' ? $initials : 'UM';
+    $initials = $initials !== '' ? $initials : 'SC';
 @endphp
 
 <div class="min-h-screen flex flex-col">
@@ -32,13 +32,21 @@
             <span>ProyekKita</span>
         </a>
 
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-full bg-blue-100 text-[#2563EB] font-semibold text-xs flex items-center justify-center">
-                {{ $initials }}
-            </div>
-            <div class="hidden sm:block leading-tight">
-                <div class="text-sm font-semibold text-slate-800">{{ $businessName }}</div>
-                <div class="text-xs text-slate-500">UMKM</div>
+        <div class="flex items-center gap-4">
+            <button type="button" class="relative p-1.5 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100" aria-label="Notifikasi">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                </svg>
+            </button>
+
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-blue-100 text-[#2563EB] font-semibold text-xs flex items-center justify-center">
+                    {{ $initials }}
+                </div>
+                <div class="hidden sm:block leading-tight">
+                    <div class="text-sm font-semibold text-slate-800">{{ $businessName }}</div>
+                    <div class="text-xs text-slate-500">UMKM</div>
+                </div>
             </div>
         </div>
     </header>
@@ -53,7 +61,7 @@
                     <div class="min-w-0">
                         <div class="text-sm font-bold text-slate-900 truncate">{{ $businessName }}</div>
                         <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            ✓ Terverifikasi
+                            &#10003; Terverifikasi
                         </span>
                     </div>
                 </div>
@@ -72,7 +80,7 @@
                         <span>Kesepakatan &amp; Progres</span>
                     </a>
                     <a href="{{ route('umkm.evaluasi.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-[#2563EB] text-white font-semibold shadow-sm">
-                        <span>☆</span>
+                        <span>&#9734;</span>
                         <span>Evaluasi</span>
                     </a>
                 </nav>
@@ -90,7 +98,7 @@
             <div class="max-w-5xl mx-auto">
                 <div class="mb-6">
                     <h1 class="text-2xl font-bold text-slate-900">Evaluasi Kandidat</h1>
-                    <p class="text-sm text-slate-500 mt-1">Pilih kesepakatan untuk melihat atau memberikan evaluasi kinerja kandidat.</p>
+                    <p class="text-sm text-slate-500 mt-1">Berikan penilaian terhadap kinerja kandidat setelah kesepakatan selesai.</p>
                 </div>
 
                 @if ($items->isEmpty())
@@ -107,14 +115,14 @@
                                 <div class="min-w-0">
                                     <div class="text-base font-bold text-slate-900 truncate">{{ $item['candidate_name'] }}</div>
                                     <div class="text-xs text-slate-500 truncate mt-0.5">
-                                        {{ $item['project_title'] }} · KSP-{{ str_pad((string) $item['agreement']->id, 3, '0', STR_PAD_LEFT) }}
+                                        {{ $item['project_title'] }} &middot; KSP-{{ str_pad((string) $item['agreement']->id, 3, '0', STR_PAD_LEFT) }}
                                     </div>
                                 </div>
 
                                 <div class="flex items-center gap-3 shrink-0">
                                     @if ($item['evaluation'])
                                         <span class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                            ★ {{ $item['evaluation']->rating }} / 5
+                                            &#9733; {{ $item['evaluation']->rating }} / 5
                                         </span>
                                     @elseif ($item['is_completed'])
                                         <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">

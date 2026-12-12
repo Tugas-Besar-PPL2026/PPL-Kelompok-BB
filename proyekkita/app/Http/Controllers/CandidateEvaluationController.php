@@ -20,7 +20,7 @@ class CandidateEvaluationController extends Controller
     {
         $agreement->loadMissing('application.project.umkmProfile');
 
-        $userId =$agreement->application?->project?->umkmProfile?->user_id;
+        $userId = $agreement->application?->project?->umkmProfile?->user_id;
 
         return $userId !== null ? (int) $userId : null;
     }
@@ -30,7 +30,7 @@ class CandidateEvaluationController extends Controller
     {
         $agreement->loadMissing('application');
 
-        $profileId =$agreement->application?->candidate_profile_id;
+        $profileId = $agreement->application?->candidate_profile_id;
 
         if (! $profileId) {
             return null;
@@ -50,20 +50,20 @@ class CandidateEvaluationController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $umkmProfile = UmkmProfile::where('user_id',$user->id)->first();
+        $umkmProfile = UmkmProfile::where('user_id', $user->id)->first();
 
         $agreements = Agreement::with(['application.project', 'application.candidateProfile'])
             ->whereHas('application.project.umkmProfile', function ($query) use ($user) {
-                $query->where('user_id',$user->id);
+                $query->where('user_id', $user->id);
             })
             ->latest('id')
             ->get()
             ->map(function (Agreement $item) use ($user) {
-                $evaluation = Evaluation::where('agreement_id',$item->id)
+                $evaluation = Evaluation::where('agreement_id', $item->id)
                     ->where('reviewer_id', $user->id)
                     ->first();
 
-                $candidateName =$item->application?->candidateProfile?->full_name
+                $candidateName = $item->application?->candidateProfile?->full_name
                     ?? User::whereKey($item->application?->candidate_user_id)->value('name')
                     ?? 'Kandidat';
 
@@ -88,33 +88,34 @@ class CandidateEvaluationController extends Controller
     {
         $user = Auth::user();
 
-        if ($this->resolveUmkmUserId($agreement) !== (int)$user->id) {
+        if ($this->resolveUmkmUserId($agreement) !== (int) $user->id) {
             abort(403, 'Anda tidak memiliki akses ke kesepakatan ini.');
         }
 
         $agreement->loadMissing(['application.project', 'application.candidateProfile']);
 
-        $existingEvaluation = Evaluation::where('agreement_id',$agreement->id)
+        $existingEvaluation = Evaluation::where('agreement_id', $agreement->id)
             ->where('reviewer_id', $user->id)
             ->first();
 
-        $candidateUserId =$this->resolveCandidateUserId($agreement);$candidate = $candidateUserId ? User::find($candidateUserId) : null;
-        $umkmProfile = UmkmProfile::where('user_id',$user->id)->first();
+        $candidateUserId = $this->resolveCandidateUserId($agreement);
+        $candidate = $candidateUserId ? User::find($candidateUserId) : null;
+        $umkmProfile = UmkmProfile::where('user_id', $user->id)->first();
 
         $otherAgreements = Agreement::with(['application.project', 'application.candidateProfile'])
             ->where('id', '!=', $agreement->id)
             ->whereHas('application.project.umkmProfile', function ($query) use ($user) {
-                $query->where('user_id',$user->id);
+                $query->where('user_id', $user->id);
             })
             ->latest('id')
             ->take(5)
             ->get()
             ->map(function (Agreement $item) use ($user) {
-                $itemEval = Evaluation::where('agreement_id',$item->id)
+                $itemEval = Evaluation::where('agreement_id', $item->id)
                     ->where('reviewer_id', $user->id)
                     ->first();
 
-                $itemCandidateName =$item->application?->candidateProfile?->full_name
+                $itemCandidateName = $item->application?->candidateProfile?->full_name
                     ?? User::whereKey($item->application?->candidate_user_id)->value('name')
                     ?? 'Kandidat';
 
@@ -141,11 +142,11 @@ class CandidateEvaluationController extends Controller
         ]);
     }
 
-    public function store(Request $request, Agreement$agreement)
+    public function store(Request $request, Agreement $agreement)
     {
         $user = Auth::user();
 
-        if ($this->resolveUmkmUserId($agreement) !== (int)$user->id) {
+        if ($this->resolveUmkmUserId($agreement) !== (int) $user->id) {
             abort(403, 'Anda tidak memiliki akses untuk mengevaluasi kesepakatan ini.');
         }
 
@@ -155,7 +156,7 @@ class CandidateEvaluationController extends Controller
                 ->withErrors(['status' => 'Evaluasi hanya dapat dilakukan setelah kesepakatan berstatus Selesai.']);
         }
 
-        $alreadyEvaluated = Evaluation::where('agreement_id',$agreement->id)
+        $alreadyEvaluated = Evaluation::where('agreement_id', $agreement->id)
             ->where('reviewer_id', $user->id)
             ->exists();
 
@@ -165,39 +166,42 @@ class CandidateEvaluationController extends Controller
                 ->withErrors(['duplicate' => 'Evaluasi untuk kesepakatan ini sudah dikirim dan tidak dapat diubah.']);
         }
 
-        $validated =$request->validate([
+        $validated = $request->validate([
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
-            'comment' => ['required', 'string', 'max:1000'],
+            'comment' => ['nullable', 'string', 'max:1000'],
         ], [
             'rating.required' => 'Rating bintang wajib dipilih.',
             'rating.integer' => 'Rating harus berupa angka.',
             'rating.min' => 'Rating minimal adalah 1 bintang.',
             'rating.max' => 'Rating maksimal adalah 5 bintang.',
-            'comment.required' => 'Komentar evaluasi wajib diisi.',
             'comment.max' => 'Komentar maksimal 1000 karakter.',
         ]);
 
         $candidateUserId = $this->resolveCandidateUserId($agreement);
+        $commentValue = array_key_exists('comment', $validated) && $validated['comment'] !== null
+            ? $validated['comment']
+            : '';
 
-        DB::transaction(function () use ($agreement,$user, $candidateUserId,$validated) {
+        DB::transaction(function () use ($agreement, $user, $candidateUserId, $validated, $commentValue) {
             Evaluation::create([
                 'agreement_id' => $agreement->id,
                 'reviewer_id' => $user->id,
                 'reviewee_id' => $candidateUserId,
                 'rating' => $validated['rating'],
-                'comment' => $validated['comment'],
+                'comment' => $commentValue,
             ]);
         });
 
         try {
             $candidate = $candidateUserId ? User::find($candidateUserId) : null;
-            if ($candidate) {$candidate->notifications()->create([
+            if ($candidate) {
+                $candidate->notifications()->create([
                     'title' => 'Evaluasi baru',
                     'message' => 'UMKM telah memberikan evaluasi untuk pekerjaan Anda.',
                 ]);
             }
         } catch (\Throwable $e) {
-            Log::warning('Gagal membuat notifikasi evaluasi: ' . $e->getMessage());
+            Log::warning('Gagal membuat notifikasi evaluasi: '.$e->getMessage());
         }
 
         return redirect()
