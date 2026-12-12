@@ -9,6 +9,7 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CandidateApplicationController;
 use App\Http\Controllers\CandidateExperienceController;
+use App\Http\Controllers\CandidatePaymentController;
 use App\Http\Controllers\CandidatePortfolioController;
 use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\CandidateSelectionController;
@@ -27,10 +28,7 @@ use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
 use App\Http\Controllers\UmkmVerificationController;
-use App\Models\Project;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-
 
 // [FR-01] Halaman publik khusus tamu: landing, masuk, dan registrasi.
 // Pengguna yang sudah login diarahkan ke halaman awal sesuai peran (lihat redirectUsersTo di bootstrap/app.php).
@@ -97,6 +95,22 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     // PBI-16: kandidat mengajukan lamaran ke proyek terbuka
     Route::post('proyek/{project}/lamaran', [ApplicationController::class, 'store'])->name('proyek.lamaran.store');
 
+    // PBI-35: kandidat melihat dan mengonfirmasi penerimaan pembayaran
+    Route::get('pembayaran', [CandidatePaymentController::class, 'index'])->name('pembayaran.index');
+    Route::patch('pembayaran/{payment}/konfirmasi', [CandidatePaymentController::class, 'confirm'])
+        ->whereNumber('payment')
+        ->name('pembayaran.konfirmasi');
+    Route::patch('pembayaran/{payment}/laporkan', [CandidatePaymentController::class, 'report'])
+        ->whereNumber('payment')
+        ->name('pembayaran.laporkan');
+    Route::get('pembayaran/{payment}/bukti', [CandidatePaymentController::class, 'proof'])
+        ->whereNumber('payment')
+        ->name('pembayaran.bukti');
+
+    // Alias per-kesepakatan (dipakai Dusk PBI-35): menampilkan halaman pembayaran yang sama
+    Route::get('kesepakatan/{agreement}/pembayaran', [CandidatePaymentController::class, 'index'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.pembayaran.index');
 
     //PBI-17: kandidat memantau status lamaran yang diajukan
     Route::get('lamaran', [CandidateApplicationController::class, 'index'])->name('lamaran.index');
@@ -148,11 +162,6 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembatalan.respond');
-
-    // PBI-29: kandidat melaporkan progres pekerjaan pada kesepakatan aktif
-    Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
-        ->whereNumber('agreement')
-        ->name('kesepakatan.progres.store');
 });
 
 // Middleware untuk UMKM
@@ -218,11 +227,10 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
 
-        // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
+    // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
     Route::get('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'index'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembayaran.index');
-
     Route::post('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembayaran.store');

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  *  3. Minta revisi hanya bila revisi terpakai < revision_limit (Agreement::canRequestRevision). BR-32-06
  *  4. Setujui -> status approved + review_note opsional + reviewed_at.                   BR-32-05
  *     Minta revisi -> status revision_requested + 1 baris revision_requests + reviewed_at. BR-32-06
- * Status kesepakatan tidak diubah: penyelesaian kesepakatan mengikuti pencatatan pembayaran (PBI-34 dst.).
+ * [PBI-35] Setelah disetujui, kesepakatan menjadi Selesai bila seluruh termin sudah dikonfirmasi.
  */
 class SubmissionReviewService
 {
@@ -39,7 +39,10 @@ class SubmissionReviewService
 
     public const MSG_LIMIT_REACHED = 'Batas revisi sudah habis (:used dari :limit). Hasil pekerjaan hanya dapat disetujui.';
 
-    public function __construct(private SubmissionService $submissions) {}
+    public function __construct(
+        private SubmissionService $submissions,
+        private PaymentConfirmationService $payments
+    ) {}
 
     /**
      * @throws SubmissionReviewNotAllowedException
@@ -79,6 +82,9 @@ class SubmissionReviewService
                     'review_note' => $note,
                     'reviewed_at' => now(),
                 ]);
+
+                // [PBI-35] Semua termin bisa saja sudah dikonfirmasi sebelum hasil disetujui.
+                $this->payments->completeIfFulfilled($locked);
             }
 
             return $latest;
