@@ -14,6 +14,7 @@ use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\CandidateSelectionController;
 use App\Http\Controllers\CandidateSkillController;
 use App\Http\Controllers\MasterDataController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfilUsahaController;
 use App\Http\Controllers\ProgressUpdateController;
@@ -51,6 +52,17 @@ Route::middleware('guest')->group(function () {
 
 //PBI-45: logout (POST) hanya untuk pengguna yang sudah login. Logout menghapus session dan cookie, lalu redirect ke landing.
 Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+// PBI-41: semua peran (admin, UMKM, kandidat) melihat dan mengelola notifikasi aktivitasnya sendiri.
+// Route dipakai bersama tanpa prefiks peran; lonceng navbar dan menu sidebar mengarah ke notifikasi.index.
+Route::middleware('auth')->prefix('notifikasi')->name('notifikasi.')->controller(NotificationController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::patch('tandai-semua-dibaca', 'markAllRead')->name('dibaca-semua');
+    Route::delete('sudah-dibaca', 'destroyRead')->name('hapus-dibaca');
+    Route::get('{notification}/buka', 'open')->whereNumber('notification')->name('buka');
+    Route::patch('{notification}/dibaca', 'markRead')->whereNumber('notification')->name('dibaca');
+    Route::delete('{notification}', 'destroy')->whereNumber('notification')->name('hapus');
+});
 
 // Middleware untuk kandidat
 Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat.')->group(function () {
