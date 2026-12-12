@@ -22,8 +22,8 @@
 <body>
     <div class="card">
         <h2>Pencatatan Pembayaran Termin — Kesepakatan #{{ $agreement->id }}</h2>
-        <p>Proyek: <strong>{{ $agreement->application?->project?->title ?? '-' }}</strong> | Kandidat: <strong>{{ $agreement->application?->candidate?->name ?? '-' }}</strong></p>
-        <p><a href="{{ route('kesepakatan.show', $agreement) }}">Kembali ke Detail Kesepakatan</a></p>
+        <p>Proyek: <strong>{{ $agreement->application?->project?->title ?? '-' }}</strong> | Kandidat: <strong>{{ $agreement->application?->candidateProfile?->full_name ?? '-' }}</strong></p>
+        <p><a href="{{ route('umkm.kesepakatan.show', $agreement) }}">Kembali ke Detail Kesepakatan</a></p>
     </div>
 
     @if (session('success'))
@@ -68,6 +68,11 @@
                             @else
                                 <span class="badge grey">Belum Dibayar</span>
                             @endif
+
+                            @if ($payment?->status?->value === 'reported' && $payment->candidate_note)
+                                <div class="err-text"><b>Laporan kandidat:</b> {{ $payment->candidate_note }}</div>
+                                <div class="err-text">Periksa transfer, lalu catat ulang pembayaran lewat formulir di bawah.</div>
+                            @endif
                         </td>
                         <td>{{ $payment?->paid_at ? $payment->paid_at->format('d/m/Y') : '-' }}</td>
                         <td>{{ $payment?->reference_number ?? '-' }}</td>
@@ -90,7 +95,7 @@
 
     <div class="card">
         <h3>Catat Pembayaran Termin</h3>
-        <form action="{{ route('kesepakatan.pembayaran.store', $agreement) }}" method="POST" enctype="multipart/form-data">
+        <form action="{{ route('umkm.kesepakatan.pembayaran.store', $agreement) }}" method="POST" enctype="multipart/form-data">
             @csrf
 
             <div class="field">
