@@ -71,7 +71,11 @@ class Agreement extends Model
 
     public function progressUpdates(): HasMany
     {
-        return $this->hasMany(ProgressUpdate::class)->latest('created_at')->orderByDesc('id');
+        // created_at punya presisi detik; id sebagai tie-breaker agar
+        // laporan terbaru tidak ambigu saat tersimpan pada detik yang sama.
+        return $this->hasMany(ProgressUpdate::class)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 
     public function submissions(): HasMany

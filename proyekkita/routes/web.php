@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\AgreementCancellationController;
+use App\Http\Controllers\AgreementComposeController;
+use App\Http\Controllers\AgreementController;
+use App\Http\Controllers\AgreementResponseController;
 use App\Http\Controllers\ApplicationCancellationController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
@@ -12,19 +15,16 @@ use App\Http\Controllers\CandidateSelectionController;
 use App\Http\Controllers\CandidateSkillController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\ProfilUsahaController;
+use App\Http\Controllers\ProjectClosureController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDiscoveryController;
 use App\Http\Controllers\ProjectModerationController;
 use App\Http\Controllers\ProjectMonitoringController;
-use App\Http\Controllers\UmkmVerificationController;
+use App\Http\Controllers\ProgressUpdateController;
+use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
-use App\Http\Controllers\ProgressUpdateController;
-use App\Http\Controllers\AgreementComposeController;
-use App\Http\Controllers\AgreementResponseController;
-use App\Http\Controllers\AgreementController;
-use App\Http\Controllers\PublishedProjectController;
-use App\Http\Controllers\ProjectClosureController;
+use App\Http\Controllers\UmkmVerificationController;
 use App\Models\Project;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -103,6 +103,11 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::get('kesepakatan/{agreement}/penyerahan/{submission}/berkas', [SubmissionController::class, 'file'])
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
+
+    // PBI-29: kandidat melaporkan progres pekerjaan (tampil di kandidat.kesepakatan.show, PBI-26)
+    Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.progres.store');
 
     // PBI-26: kandidat melihat daftar, detail, dan status kesepakatan
     Route::get('kesepakatan', [AgreementController::class, 'candidateIndex'])->name('kesepakatan.index');
