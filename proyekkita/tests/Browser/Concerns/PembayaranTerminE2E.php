@@ -19,10 +19,8 @@ trait PembayaranTerminE2E
 
     protected function keluar(Browser $browser): Browser
     {
-        // Hapus sesi langsung: logout bukan bagian dari skenario yang diuji
         $browser->driver->manage()->deleteAllCookies();
         $browser->visit('/login')->waitFor('@masuk');
-
         $this->jedaLangkah();
 
         return $browser;
@@ -33,22 +31,17 @@ trait PembayaranTerminE2E
         $this->keluar($browser);
     }
 
-    /**
-     * Menyiapkan proyek terbit -> kandidat mendaftar & melamar -> UMKM menerima pelamar ->
-     * UMKM menyusun & mengirim kesepakatan -> kandidat menyetujui kesepakatan.
-     * Mengembalikan ['agreement_id' => int, 'project_id' => int, 'judul' => string, 'kandidat' => array].
-     */
     protected function siapkanKesepakatanAktifLewatUi(Browser $browser, string $label = 'Termin'): array
     {
         $proyek = $this->terbitkanSatuProyek($browser, $label);
         $kandidat = $this->siapkanKandidat($browser, $label, 'lengkap');
 
-        // 1. Kandidat mengajukan lamaran
+        // 1. Kandidat melamar
         $this->masukSebagaiKandidat($browser, $kandidat);
         $this->ajukanLamaran($browser, $proyek['judul']);
         $this->keluarDariSesi($browser);
 
-        // 2. UMKM menerima kandidat & menyusun/mengirim kesepakatan
+        // 2. UMKM menerima kandidat lalu menyusun kesepakatan
         $this->masukSebagaiUmkm($browser);
         $this->putuskanPelamar($browser, $proyek['id'], $kandidat['nama'], 'accept');
 
@@ -60,8 +53,7 @@ trait PembayaranTerminE2E
         }
 
         $browser->driver->executeScript(<<<'JS'
-            const path = window.location.pathname;
-            const match = path.match(/\/umkm\/seleksi\/pelamar\/(\d+)/);
+            const match = window.location.pathname.match(/\/umkm\/seleksi\/pelamar\/(\d+)/);
             const tokenMeta = document.querySelector('meta[name="csrf-token"]');
             const csrf = tokenMeta ? tokenMeta.getAttribute('content') : '';
             if (match) {
@@ -83,7 +75,6 @@ trait PembayaranTerminE2E
         $browser->waitUntil("window.location.pathname.includes('/umkm/kesepakatan/') && window.location.pathname.endsWith('/susun')");
 
         $agreementId = $this->idDariUrl($browser, '#/umkm/kesepakatan/(\d+)/susun#');
-
         $deadline = Carbon::today()->addDays(21)->format('Y-m-d');
 
         $browser->waitFor('@form-kesepakatan')
@@ -109,19 +100,21 @@ trait PembayaranTerminE2E
         );
 
         $browser->waitUntil("new RegExp('^/umkm/kesepakatan/{$agreementId}$').test(window.location.pathname)")
-            ->waitForText('Kesepakatan');
+            ->waitForText('Kesepakatan')
+            ->assertDontSee('Server Error');
 
         $this->jedaLangkah();
         $this->keluarDariSesi($browser);
 
-        // 3. Kandidat menyetujui kesepakatan agar kesepakatan aktif
+        // 3. Kandidat menyetujui kesepakatan
         $this->masukSebagaiKandidat($browser, $kandidat);
         $browser->visit("/kandidat/kesepakatan/{$agreementId}/tanggapi")
             ->waitFor('@form-tanggapan')
             ->click('@opsi-setujui')
             ->check('@pemahaman')
             ->press('@kirim-tanggapan')
-            ->waitUntil("window.location.pathname.indexOf('/tanggapi') === -1");
+            ->waitUntil("window.location.pathname.indexOf('/tanggapi') === -1")
+            ->assertDontSee('Server Error');
 
         $this->jedaLangkah();
         $this->keluarDariSesi($browser);
@@ -226,8 +219,7 @@ trait PembayaranTerminE2E
         }
 
         $targetBytes = max(1, $ukuranKb * 1024);
-        $currentSize = ftell($fp);
-        if ($currentSize < $targetBytes) {
+        if (ftell($fp) < $targetBytes) {
             fseek($fp, $targetBytes - 1);
             fwrite($fp, "\0");
         }

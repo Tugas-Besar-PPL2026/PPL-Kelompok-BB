@@ -20,7 +20,7 @@ class StorePaymentRequest extends FormRequest
             'payment_term_id' => ['required', 'integer', 'exists:payment_terms,id'],
             'paid_at' => ['required', 'date', 'before_or_equal:today'],
             'reference_number' => ['nullable', 'string', 'max:100'],
-            'proof_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+            'proof_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ];
     }
 
@@ -36,7 +36,7 @@ class StorePaymentRequest extends FormRequest
             'proof_file.required' => 'Bukti transfer wajib diunggah.',
             'proof_file.file' => 'Bukti transfer harus berupa berkas yang valid.',
             'proof_file.mimes' => 'Bukti transfer harus berformat JPG, JPEG, PNG, atau PDF.',
-            'proof_file.max' => 'Ukuran bukti transfer maksimal 2 MB.',
+            'proof_file.max' => 'Ukuran bukti transfer maksimal 5 MB.',
         ];
     }
 }
