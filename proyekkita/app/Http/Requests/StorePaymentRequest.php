@@ -8,7 +8,10 @@ class StorePaymentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        // Hanya UMKM pemilik proyek yang boleh mencatat pembayaran
+        $pemilikId = $this->route('agreement')?->application?->project?->umkmProfile?->user_id;
+
+        return $pemilikId !== null && (int) $pemilikId === (int) $this->user()?->id;
     }
 
     public function rules(): array
