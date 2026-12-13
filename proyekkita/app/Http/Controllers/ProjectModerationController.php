@@ -17,6 +17,16 @@ class ProjectModerationController extends Controller
     {
         $statusFilter = $request->query('status', ProjectStatus::PendingReview->value);
 
+        // [PBI-41] Dibuka dari notifikasi (?project={id} tanpa status): pilih tab sesuai status proyek tersebut
+        // agar proyek terkait selalu terpilih.
+        if ($request->filled('project') && ! $request->filled('status')) {
+            $status = Project::whereKey((int) $request->query('project'))->value('status');
+            if ($status !== null) {
+                $status = $status instanceof ProjectStatus ? $status : ProjectStatus::from($status);
+                $statusFilter = $status === ProjectStatus::Closed ? 'published' : $status->value;
+            }
+        }
+
         $counts = [
             'pending_review' => Project::where('status', ProjectStatus::PendingReview)->count(),
             'published' => Project::whereIn('status', [ProjectStatus::Published, ProjectStatus::Closed])->count(),

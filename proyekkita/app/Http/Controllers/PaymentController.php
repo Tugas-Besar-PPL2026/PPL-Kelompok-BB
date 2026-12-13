@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Http\Controllers;
@@ -7,6 +8,8 @@ use App\Models\Agreement;
 use App\Models\PaymentTerm;
 use App\Services\PaymentRecordingService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -16,9 +19,20 @@ class PaymentController extends Controller
         private readonly PaymentRecordingService $paymentRecordingService
     ) {}
 
-    public function index(Agreement $agreement): View
+    public function index(Request $request, Agreement $agreement): View
     {
-        $agreement->load(['application.project.paymentTerms', 'application.candidate', 'payments.paymentTerm']);
+        // Hanya UMKM pemilik proyek yang boleh membuka halaman ini.
+        Gate::authorize('manage', $agreement);
+
+        $agreement->load([
+            'application.project.umkmProfile',
+            'application.project.paymentTerms',
+            'application.candidateProfile.user',
+            'payments.paymentTerm',
+        ]);
+
+        $pemilikId = $agreement->application?->project?->umkmProfile?->user_id;
+        abort_unless($pemilikId !== null && (int) $pemilikId === (int) $request->user()->id, 403);
 
         $terms = $agreement->application?->project?->paymentTerms?->sortBy('term_number')->values() ?? collect();
         $paymentsByTerm = $agreement->payments->keyBy('payment_term_id');
@@ -32,6 +46,8 @@ class PaymentController extends Controller
 
     public function store(StorePaymentRequest $request, Agreement $agreement): RedirectResponse
     {
+        Gate::authorize('manage', $agreement);
+
         $agreement->load('application.project');
         $paymentTerm = PaymentTerm::query()->findOrFail($request->integer('payment_term_id'));
 
@@ -44,7 +60,7 @@ class PaymentController extends Controller
             );
 
             return redirect()
-                ->route('kesepakatan.pembayaran.index', $agreement)
+                ->route('umkm.kesepakatan.pembayaran.index', $agreement)
                 ->with('success', "Pembayaran Termin {$paymentTerm->term_number} beserta bukti transfer berhasil dicatat.");
         } catch (InvalidArgumentException $e) {
             return back()
