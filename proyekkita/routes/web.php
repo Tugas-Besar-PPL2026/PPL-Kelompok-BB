@@ -28,6 +28,7 @@ use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
+use App\Http\Controllers\UmkmEvaluationController;
 use App\Http\Controllers\UmkmVerificationController;
 use Illuminate\Support\Facades\Route;
 
@@ -163,6 +164,16 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.progres.store');
+
+    // PBI-38: kandidat mengevaluasi UMKM setelah kesepakatan selesai
+    Route::get('evaluasi', [UmkmEvaluationController::class, 'index'])
+        ->name('evaluasi.index');
+    Route::get('kesepakatan/{agreement}/evaluasi', [UmkmEvaluationController::class, 'create'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.evaluasi.create');
+    Route::post('kesepakatan/{agreement}/evaluasi', [UmkmEvaluationController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.evaluasi.store');
 
     // PBI-39: kandidat melihat riwayat pengalaman kerja dan evaluasi yang ia berikan ke UMKM
     Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.index');
