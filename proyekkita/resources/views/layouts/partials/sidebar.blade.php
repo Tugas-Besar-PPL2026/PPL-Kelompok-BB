@@ -20,7 +20,7 @@
             ['Lamaran Saya', 'send', 'kandidat.lamaran.index', 'kandidat.lamaran.*'],
             ['Kesepakatan & Progres', 'handshake', 'kandidat.kesepakatan.index', 'kandidat.kesepakatan.*'],
             ['Pembayaran', 'wallet', 'kandidat.pembayaran.index', 'kandidat.pembayaran.*'],
-            ['Riwayat & Evaluasi', 'award', 'kandidat.riwayat.index', 'kandidat.riwayat.*'],
+            ['Riwayat & Evaluasi', 'award', 'kandidat.evaluasi.index', 'kandidat.evaluasi.*'],
             ['Notifikasi', 'bell', 'notifikasi.index', 'notifikasi.*'],
         ],
         'admin' => [

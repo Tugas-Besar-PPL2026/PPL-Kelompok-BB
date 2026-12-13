@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Closure;
 use Facebook\WebDriver\Chrome\ChromeOptions;
 use Facebook\WebDriver\Remote\DesiredCapabilities;
 use Facebook\WebDriver\Remote\RemoteWebDriver;
@@ -16,6 +17,11 @@ abstract class DuskTestCase extends BaseTestCase
     protected static ?Process $serveProcess = null;
 
     protected static bool $migrated = false;
+
+    /**
+     * Jeda antar browser callback (ms) agar alur Dusk tidak terlalu cepat.
+     */
+    protected int $duskStepPauseMs = 500;
 
     /**
      * Prepare for Dusk test execution.
@@ -41,6 +47,19 @@ abstract class DuskTestCase extends BaseTestCase
             Artisan::call('migrate', ['--force' => true]);
             static::$migrated = true;
         }
+    }
+
+    public function browse(Closure $callback)
+    {
+        $pauseMs = max(0, $this->duskStepPauseMs);
+
+        return parent::browse(function ($browser) use ($callback, $pauseMs) {
+            $callback($browser);
+
+            if ($pauseMs > 0) {
+                $browser->pause($pauseMs);
+            }
+        });
     }
 
     protected static function configureDatabaseFallback(): void
@@ -127,7 +146,6 @@ abstract class DuskTestCase extends BaseTestCase
     /**
      * Create the RemoteWebDriver instance.
      */
-
     protected function driver(): RemoteWebDriver
     {
         $options = (new ChromeOptions)->addArguments(collect([
@@ -163,7 +181,6 @@ abstract class DuskTestCase extends BaseTestCase
             )
         );
     }
-
 
     protected static function resolveBrowserBinary(): ?string
     {
