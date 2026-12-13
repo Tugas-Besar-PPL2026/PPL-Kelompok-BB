@@ -2,37 +2,36 @@
 
 namespace Tests\Browser\habib\PBI29;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Laravel\Dusk\Browser;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-005: Pengecekan validasi format persentase.
+ * TC-PBI29-005 (Dusk): Pengecekan validasi format persentase.
  * Persentase dikosongkan atau berupa bilangan desimal ditolak.
  */
-class TC_PBI29_005_Test extends TestCase
+class TC_PBI29_005_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_005_persentase_kosong_atau_desimal_ditolak(): void
     {
-        $this->disableCsrf();
         $agreement = $this->makeAgreementWithTwoReports();
+        $candidate = $this->candidateOf($agreement);
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->post(route('kandidat.kesepakatan.progres.store', $agreement), [
-                'percentage' => '', 'note' => 'Uji persentase kosong.',
-            ])
-            ->assertSessionHasErrors(['percentage' => 'Persentase penyelesaian wajib diisi.']);
+        $this->browse(function (Browser $browser) use ($candidate, $agreement) {
+            $browser = $this->bukaDetailKandidatViaMenu($browser, $candidate, $agreement);
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->post(route('kandidat.kesepakatan.progres.store', $agreement), [
-                'percentage' => 50.5, 'note' => 'Uji persentase desimal.',
-            ])
-            ->assertSessionHasErrors(['percentage' => 'Persentase penyelesaian harus berupa bilangan bulat antara 0 sampai 100.']);
+            $this->kirimProgres($browser, '', 'Uji persentase kosong.')
+                ->assertSeeIn('@error-persentase', 'Persentase penyelesaian wajib diisi.');
+
+            $this->kirimProgres($browser, '50.5', 'Uji persentase desimal.')
+                ->assertSeeIn('@error-persentase', 'Persentase penyelesaian harus berupa bilangan bulat antara 0 sampai 100.')
+                ->screenshot('TC_PBI29_005_kosong_atau_desimal');
+        });
 
         $this->assertDatabaseCount('progress_updates', 2);
     }
 }
-

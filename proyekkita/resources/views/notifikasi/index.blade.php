@@ -3,6 +3,7 @@
     Data dari NotificationController@index.
 
     Variabel: $filter ('semua' | 'belum-dibaca' | 'sudah-dibaca'), $tabs (filter => label),
+              $type (slug jenis aktivitas atau null), $types (slug => label),
               $counts (filter => jumlah), $items (paginator Notification)
 
     Aksi:
@@ -71,22 +72,39 @@
 
     <nav class="tabs" aria-label="Filter notifikasi" dusk="tab-notifikasi">
         @foreach ($tabs as $key => $label)
-            <a href="{{ route('notifikasi.index', $key === NotificationService::FILTER_ALL ? [] : ['status' => $key]) }}"
+            <a href="{{ route('notifikasi.index', array_filter(['status' => $key === NotificationService::FILTER_ALL ? null : $key, 'jenis' => $type])) }}"
                class="{{ $filter === $key ? 'on' : '' }}" dusk="tab-{{ $key }}">
                 {{ $label }}<span>{{ $counts[$key] }}</span>
             </a>
         @endforeach
     </nav>
 
+    {{-- [TC-PBI41-004] Filter Jenis Aktivitas: alamat memuat ?jenis=..., status yang dipilih tetap dipertahankan. --}}
+    <form method="GET" action="{{ route('notifikasi.index') }}" class="row mb16" style="gap:10px;align-items:center" dusk="form-filter-jenis">
+        @if ($filter !== NotificationService::FILTER_ALL)
+            <input type="hidden" name="status" value="{{ $filter }}">
+        @endif
+        <label for="filter-jenis" class="sub">Jenis Aktivitas</label>
+        <div class="in" style="width:220px">
+            <select id="filter-jenis" name="jenis" dusk="filter-jenis" onchange="this.form.submit()">
+                <option value="">Semua jenis</option>
+                @foreach ($types as $slug => $label)
+                    <option value="{{ $slug }}" @selected($type === $slug)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <noscript><button type="submit" class="btn o sm">Terapkan</button></noscript>
+    </form>
+
     @if ($items->isEmpty())
         <div class="card" dusk="notifikasi-kosong">
             <div class="empty">
                 <i data-lucide="bell-off" class="ic" width="34" height="34"></i>
                 @if ($counts[NotificationService::FILTER_ALL] === 0)
-                    <div class="b">Belum ada notifikasi</div>
+                    <div class="b">{{ NotificationService::EMPTY_MESSAGE }}</div>
                     <div>Aktivitas penting terkait akun Anda akan muncul di sini.</div>
                 @else
-                    <div class="b">Tidak ada notifikasi {{ mb_strtolower($tabs[$filter]) }}</div>
+                    <div class="b">{{ NotificationService::EMPTY_FILTER_MESSAGE }}</div>
                     <a href="{{ route('notifikasi.index') }}" style="font-weight:600">Lihat semua notifikasi</a>
                 @endif
             </div>
@@ -107,8 +125,8 @@
                                 @unless ($item->is_read)
                                     <span class="nf-dot" title="Belum dibaca" dusk="penanda-belum-dibaca"></span>
                                 @endunless
-                                <span class="bd {{ $category['badge'] }}">{{ $category['label'] }}</span>
-                                <span class="sub" title="{{ SelectionPresenter::dateTime($item->created_at) }}">{{ NotificationPresenter::relativeTime($item) }}</span>
+                                <span class="bd {{ $category['badge'] }}" dusk="jenis-notifikasi">{{ $category['label'] }}</span>
+                                <span class="sub" title="{{ SelectionPresenter::dateTime($item->created_at) }}" dusk="waktu-notifikasi">{{ NotificationPresenter::relativeTime($item) }}</span>
                             </div>
                             <div class="nf-msg" dusk="pesan-notifikasi">{{ $item->message }}</div>
                         </div>

@@ -21,9 +21,10 @@ class NotificationPresenter
      * Kata kunci (dicari pada type + related_type) => [label kategori, ikon Lucide, kelas badge].
      * Urutan penting: yang lebih spesifik ditaruh di atas.
      */
-    private const CATEGORIES = [
-        'cancellation' => ['Pembatalan', 'circle-x', 'bad'],
-        'pembatalan' => ['Pembatalan', 'circle-x', 'bad'],
+    public const CATEGORIES = [
+        // Pembatalan kesepakatan (PBI-27/28) termasuk jenis "Kesepakatan", dengan ikon tersendiri.
+        'cancellation' => ['Kesepakatan', 'circle-x', 'bad'],
+        'pembatalan' => ['Kesepakatan', 'circle-x', 'bad'],
         'verification' => ['Verifikasi', 'badge-check', 'pur'],
         'umkm_profile' => ['Verifikasi', 'badge-check', 'pur'],
         'payment' => ['Pembayaran', 'wallet', 'ok'],
@@ -43,6 +44,43 @@ class NotificationPresenter
     ];
 
     private const DEFAULT_CATEGORY = ['Umum', 'bell', 'grey'];
+
+    /**
+     * Pilihan filter "Jenis Aktivitas": slug => label, diturunkan dari CATEGORIES (urutan tampil tetap).
+     *
+     * @return array<string, string>
+     */
+    public static function types(): array
+    {
+        $types = [];
+        foreach (self::CATEGORIES as [$label]) {
+            $types[Str::slug($label)] = $label;
+        }
+
+        return $types;
+    }
+
+    /**
+     * Aturan pencocokan jenis $slug untuk filter di database, sama persis dengan category():
+     * notifikasi termasuk jenis ini bila cocok dengan salah satu kata kuncinya DAN tidak cocok dengan kata kunci
+     * jenis lain yang letaknya lebih dulu di CATEGORIES (yang lebih dulu cocok yang menentukan label).
+     *
+     * @return list<array{keyword: string, exclude: list<string>}>
+     */
+    public static function rulesFor(string $slug): array
+    {
+        $rules = [];
+        $earlierOthers = [];
+        foreach (self::CATEGORIES as $keyword => [$label]) {
+            if (Str::slug($label) === $slug) {
+                $rules[] = ['keyword' => $keyword, 'exclude' => $earlierOthers];
+            } else {
+                $earlierOthers[] = $keyword;
+            }
+        }
+
+        return $rules;
+    }
 
     /**
      * related_type (dinormalkan) => peran => [nama route, apakah route butuh related_id].
@@ -84,7 +122,11 @@ class NotificationPresenter
         return compact('label', 'icon', 'badge');
     }
 
-    /** URL halaman aktivitas terkait untuk pengguna ini, atau null bila tidak ada. */
+    /**
+     * URL bawaan halaman aktivitas terkait untuk pengguna ini, atau null bila jenis notifikasi tidak punya tujuan.
+     * Dipakai untuk menampilkan tombol "Lihat aktivitas"; tujuan akhir (termasuk pengecekan data masih ada)
+     * ditentukan NotificationService::targetUrl().
+     */
     public static function link(Notification $notification, User $user): ?string
     {
         $key = self::relatedKey($notification->related_type);

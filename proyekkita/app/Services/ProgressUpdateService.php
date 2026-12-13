@@ -7,6 +7,7 @@ use App\Exceptions\ProgressUpdateNotAllowedException;
 use App\Models\Agreement;
 use App\Models\ProgressUpdate;
 use Carbon\CarbonInterface;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -19,13 +20,18 @@ use Throwable;
  *  2. Persentase tidak boleh lebih kecil dari laporan terakhir, dibaca ulang juga.     BR-29-05, BR-29-09
  *  3. Baris progress_updates baru disimpan dengan waktu server.                       BR-29-07, BR-29-10
  *
- * Dipakai ulang oleh PBI-30 (UMKM memantau riwayat progres via history()/latest()).
+ * Dipakai ulang oleh PBI-30 (UMKM memantau riwayat progres via page()/historyPaginated()/latest()).
  */
 class ProgressUpdateService
 {
     public const TIMEZONE = 'Asia/Jakarta';
 
     public const MSG_FAILED = 'Laporan progres gagal disimpan. Silakan coba lagi.';
+
+    /** [PBI-30 / BR-30-07, BR-30-12] Riwayat Progres dipaginasi, terpisah dari paginator daftar kesepakatan. */
+    public const HISTORY_PER_PAGE = 10;
+
+    public const HISTORY_PAGE_NAME = 'progres_page';
 
     /** @throws ProgressUpdateNotAllowedException bila aturan bisnis tidak terpenuhi atau penyimpanan gagal */
     public function report(Agreement $agreement, int $percentage, string $note): ProgressUpdate
@@ -101,13 +107,22 @@ class ProgressUpdateService
             ->get();
     }
 
-    /** Data lengkap halaman Kesepakatan & Progres untuk kandidat pemilik kesepakatan. */
+    /** [PBI-30 / BR-30-07] Riwayat Progres dipaginasi (10/halaman), terbaru di atas. */
+    public function historyPaginated(Agreement $agreement): LengthAwarePaginator
+    {
+        return ProgressUpdate::query()
+            ->where('agreement_id', $agreement->getKey())
+            ->orderByDesc('id')
+            ->paginate(self::HISTORY_PER_PAGE, ['*'], self::HISTORY_PAGE_NAME);
+    }
+
+    /** Data lengkap halaman Kesepakatan & Progres untuk kandidat/UMKM pemilik kesepakatan. */
     public function page(Agreement $agreement): array
     {
         $agreement->loadMissing(['application.project.umkmProfile', 'application.candidateProfile']);
 
-        $history = $this->history($agreement);
-        $latest = $history->first();
+        $latest = $this->latest($agreement);
+        $historyPaginator = $this->historyPaginated($agreement);
         $project = $agreement->application?->project;
         $deadline = $agreement->deadline;
 
@@ -123,7 +138,8 @@ class ProgressUpdateService
             'hasHistory' => $latest !== null,
             'lastReportedAt' => $latest?->created_at ? $this->dateTime($latest->created_at) : null,
             'blockReason' => $this->agreementBlockReason($agreement),
-            'history' => $history->map(fn (ProgressUpdate $update) => $this->present($update))->all(),
+            'historyPaginator' => $historyPaginator,
+            'history' => $historyPaginator->getCollection()->map(fn (ProgressUpdate $update) => $this->present($update))->all(),
         ];
     }
 

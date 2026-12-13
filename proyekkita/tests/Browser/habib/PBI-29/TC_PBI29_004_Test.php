@@ -2,38 +2,37 @@
 
 namespace Tests\Browser\habib\PBI29;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Laravel\Dusk\Browser;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-004: Pengecekan batas nilai persentase di luar rentang.
+ * TC-PBI29-004 (Dusk): Pengecekan batas nilai persentase di luar rentang.
  * Persentase di bawah minimum (-1) dan di atas maksimum (101) ditolak.
  */
-class TC_PBI29_004_Test extends TestCase
+class TC_PBI29_004_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_004_persentase_di_luar_rentang_ditolak(): void
     {
-        $this->disableCsrf();
         $agreement = $this->makeAgreementWithTwoReports();
+        $candidate = $this->candidateOf($agreement);
         $message = 'Persentase penyelesaian harus berupa bilangan bulat antara 0 sampai 100.';
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->post(route('kandidat.kesepakatan.progres.store', $agreement), [
-                'percentage' => -1, 'note' => 'Uji batas bawah persentase.',
-            ])
-            ->assertSessionHasErrors(['percentage' => $message]);
+        $this->browse(function (Browser $browser) use ($candidate, $agreement, $message) {
+            $browser = $this->bukaDetailKandidatViaMenu($browser, $candidate, $agreement);
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->post(route('kandidat.kesepakatan.progres.store', $agreement), [
-                'percentage' => 101, 'note' => 'Uji batas atas persentase.',
-            ])
-            ->assertSessionHasErrors(['percentage' => $message]);
+            $this->kirimProgres($browser, -1, 'Uji batas bawah persentase.')
+                ->assertSeeIn('@error-persentase', $message);
+
+            $this->kirimProgres($browser, 101, 'Uji batas atas persentase.')
+                ->assertSeeIn('@error-persentase', $message)
+                ->screenshot('TC_PBI29_004_di_luar_rentang');
+        });
 
         $this->assertDatabaseCount('progress_updates', 2);
     }
 }
-

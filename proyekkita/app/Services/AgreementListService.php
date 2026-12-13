@@ -102,6 +102,7 @@ class AgreementListService
                 'application.candidateProfile',
                 'application.project.umkmProfile',
                 'progressUpdates',
+                'pendingCancellation', // [PBI-27/28] penanda "permintaan pembatalan" pada daftar
             ])
             ->orderByRaw('deadline IS NULL')
             ->orderBy('deadline')
@@ -118,6 +119,8 @@ class AgreementListService
             'application.project.umkmProfile',
             'application.project.paymentTerms',
             'progressUpdates',
+            'cancellations.requester',      // [PBI-27/28] riwayat permintaan pembatalan
+            'pendingCancellation.requester',
         ]);
 
         $project = $agreement->application->project;
@@ -135,6 +138,10 @@ class AgreementListService
             'deliverables' => AgreementPresenter::deliverables($agreement->deliverables),
             // Revisi terpakai dibaca dari PBI-32 (revision_requests) hanya untuk ditampilkan.
             'revisionsUsed' => $showsUsage ? $agreement->revisionRequests()->count() : null,
+            // [PBI-27/28] pembatalan (dipakai kesepakatan/_pembatalan.blade.php)
+            'latestProgress' => $agreement->progressUpdates->first()?->percentage,
+            'pendingCancellation' => $agreement->pendingCancellation,
+            'cancellations' => $agreement->cancellations,
         ];
     }
 }

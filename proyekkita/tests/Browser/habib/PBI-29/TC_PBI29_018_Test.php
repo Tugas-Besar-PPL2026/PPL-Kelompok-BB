@@ -2,30 +2,40 @@
 
 namespace Tests\Browser\habib\PBI29;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Laravel\Dusk\Browser;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-018: Pengecekan integritas data dan keamanan request.
- * Isian tambahan pada request diabaikan, request tanpa token CSRF ditolak, dan pelaporan
- * tidak dapat mengubah/menghapus laporan lama (tidak ada route ubah/hapus).
+ * TC-PBI29-018 (Dusk): Pengecekan integritas data dan keamanan request.
+ * Isian tambahan pada request diabaikan, request tanpa token CSRF ditolak, dan pelaporan tidak
+ * dapat mengubah/menghapus laporan lama (tidak ada route ubah/hapus).
  *
- * CSRF SENGAJA dibiarkan aktif pada test ini (tidak memanggil disableCsrf()), karena salah satu
- * skenario justru menguji bahwa request tanpa token ditolak 419. Request yang seharusnya berhasil
- * diberi token sesi palsu yang cocok (pola umum pengujian CSRF Laravel).
+ * Precondition excel sendiri menyebut "alat uji HTTP (mis. Postman) dengan sesi login kandidat"
+ * untuk kasus ini -- bukan langkah klik UI (field tambahan/ketiadaan token CSRF/method PUT-PATCH-
+ * DELETE tidak dapat disuntikkan lewat form sungguhan). Browser sungguhan dipakai untuk login dan
+ * membuka halaman (langkah 1 excel: "salin URL aksi form progres serta token CSRF"); pengiriman
+ * request-nya sendiri lewat klien HTTP, konsisten dengan precondition tersebut.
  */
-class TC_PBI29_018_Test extends TestCase
+class TC_PBI29_018_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_018_isian_tambahan_diabaikan(): void
     {
         $agreement = $this->makeAgreementWithTwoReports();
         $other = $this->makeAgreement();
+        $candidate = $this->candidateOf($agreement);
 
-        $this->actingAs($this->candidateOf($agreement))
+        $this->browse(function (Browser $browser) use ($candidate, $agreement) {
+            $this->bukaDetailKandidatViaMenu($browser, $candidate, $agreement)
+                ->assertVisible('@form-progres')
+                ->screenshot('TC_PBI29_018_salin_url_dan_token');
+        });
+
+        $this->actingAs($candidate)
             ->withSession(['_token' => 'test-token'])
             ->post(route('kandidat.kesepakatan.progres.store', $agreement), [
                 '_token' => 'test-token',
@@ -68,4 +78,3 @@ class TC_PBI29_018_Test extends TestCase
         $this->assertDatabaseCount('progress_updates', 2);
     }
 }
-
