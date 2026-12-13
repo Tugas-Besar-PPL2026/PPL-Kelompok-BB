@@ -98,7 +98,15 @@ class AgreementPresenter
                     : ($status === AgreementStatus::Sent ? 'Menunggu persetujuan kandidat' : 'Belum aktif'),
                 'state' => $active ? 'done' : ($status === AgreementStatus::Sent ? 'current' : 'todo'),
             ],
-            ['label' => 'Pengerjaan', 'note' => $active ? 'Pekerjaan berjalan' : 'Menunggu kesepakatan aktif', 'state' => $done ? 'done' : ($active ? 'current' : 'todo')],
+            [
+                'label' => 'Pengerjaan',
+                'note' => match (true) {
+                    ! $active => 'Menunggu kesepakatan aktif',
+                    self::latestProgress($agreement) !== null => 'Progres '.self::latestProgress($agreement).'%',
+                    default => 'Belum ada laporan progres',
+                },
+                'state' => $done ? 'done' : ($active ? 'current' : 'todo'),
+            ],
             ['label' => 'Peninjauan hasil', 'note' => $done ? 'Hasil disetujui' : 'Menunggu tahapan sebelumnya', 'state' => $done ? 'done' : 'todo'],
             ['label' => 'Pembayaran', 'note' => $done ? 'Seluruh termin dikonfirmasi' : 'Menunggu tahapan sebelumnya', 'state' => $done ? 'done' : 'todo'],
             ['label' => 'Selesai', 'note' => $done ? 'Kesepakatan selesai' : 'Menunggu tahapan sebelumnya', 'state' => $done ? 'done' : 'todo'],
