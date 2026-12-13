@@ -4,23 +4,22 @@ namespace Tests\Browser\habib\PBI29;
 
 use App\Enums\UserRole;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Laravel\Dusk\Browser;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-013: Pengecekan kepemilikan kesepakatan.
+ * TC-PBI29-013 (Dusk): Pengecekan kepemilikan kesepakatan.
  * Kandidat lain (bukan pemilik kesepakatan) tidak dapat membuka atau mengirim laporan progres.
- * K-04: disepakati memakai AgreementPolicy::respond (403), konsisten dengan halaman detail PBI-26.
  */
-class TC_PBI29_013_Test extends TestCase
+class TC_PBI29_013_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_013_kandidat_lain_tidak_dapat_mengakses_kesepakatan(): void
     {
-        $this->disableCsrf();
         $agreement = $this->makeAgreement();
         $kandidatB = User::create(['name' => 'Kandidat B', 'email' => 'kandidat-b@test.id', 'password' => 'password', 'role' => UserRole::Kandidat]);
         $kandidatB->candidateProfile()->create([
@@ -28,15 +27,17 @@ class TC_PBI29_013_Test extends TestCase
             'major' => 'DKV', 'city' => 'Kota Bandung', 'summary' => 'Ringkasan diri',
         ]);
 
-        $this->actingAs($kandidatB)
-            ->get(route('kandidat.kesepakatan.index'))
-            ->assertOk()
-            ->assertDontSee('Redesain Katalog Digital & Label Kemasan');
+        $this->browse(function (Browser $browser) use ($kandidatB, $agreement) {
+            $this->bukaDaftarKandidatViaMenu($browser, $kandidatB)
+                ->assertDontSee('Redesain Katalog Digital & Label Kemasan')
+                ->screenshot('TC_PBI29_013_daftar_kandidat_b');
 
-        $this->actingAs($kandidatB)
-            ->get(route('kandidat.kesepakatan.show', $agreement))
-            ->assertForbidden();
+            $browser->visit(route('kandidat.kesepakatan.show', $agreement))
+                ->assertSee('403')
+                ->screenshot('TC_PBI29_013_akses_langsung_ditolak');
+        });
 
+        $this->disableCsrf();
         $this->actingAs($kandidatB)
             ->post(route('kandidat.kesepakatan.progres.store', $agreement), [
                 'percentage' => 50, 'note' => 'Uji akses kandidat lain.',
@@ -46,4 +47,3 @@ class TC_PBI29_013_Test extends TestCase
         $this->assertDatabaseCount('progress_updates', 0);
     }
 }
-
