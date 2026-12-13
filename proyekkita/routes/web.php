@@ -28,8 +28,6 @@ use App\Http\Controllers\PublishedProjectController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
 use App\Http\Controllers\UmkmVerificationController;
-use App\Models\Project;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 
@@ -84,6 +82,9 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::put('profil/pengalaman/{experience}', [CandidateExperienceController::class, 'update'])->name('profil.pengalaman.update');
     Route::delete('profil/pengalaman/{experience}', [CandidateExperienceController::class, 'destroy'])->name('profil.pengalaman.destroy');
 
+    // PBI-40: riwayat pengalaman kerja & rata-rata penilaian kandidat
+    Route::get('riwayat-pengalaman', [CandidateExperienceController::class, 'history'])->name('riwayat.index');
+
     // PBI-05: portofolio kandidat
     Route::get('profil/portofolio', [CandidatePortfolioController::class, 'edit'])->name('profil.portofolio');
     Route::post('profil/portofolio', [CandidatePortfolioController::class, 'store'])->name('profil.portofolio.store');
@@ -98,8 +99,7 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     // PBI-16: kandidat mengajukan lamaran ke proyek terbuka
     Route::post('proyek/{project}/lamaran', [ApplicationController::class, 'store'])->name('proyek.lamaran.store');
 
-
-    //PBI-17: kandidat memantau status lamaran yang diajukan
+    // PBI-17: kandidat memantau status lamaran yang diajukan
     Route::get('lamaran', [CandidateApplicationController::class, 'index'])->name('lamaran.index');
 
     // PBI-18: kandidat membatalkan lamaran
@@ -150,13 +150,8 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->whereNumber(['agreement', 'cancellation'])
         ->name('kesepakatan.pembatalan.respond');
 
-    // PBI-29: kandidat melaporkan progres pekerjaan pada kesepakatan aktif
-    Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
-        ->whereNumber('agreement')
-        ->name('kesepakatan.progres.store');
-
     // PBI-39: kandidat melihat riwayat pengalaman kerja dan evaluasi yang ia berikan ke UMKM
-    Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.index');
+    Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.rekap.index');
 });
 
 // Middleware untuk UMKM
@@ -222,7 +217,7 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
 
-        // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
+    // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
     Route::get('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'index'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembayaran.index');

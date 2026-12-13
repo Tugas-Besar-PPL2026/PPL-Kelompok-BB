@@ -13,7 +13,7 @@ class TC_PBI40_003_Test extends DuskTestCase
 
     public function test_pembaruan_otomatis_rata_rata_saat_evaluasi_baru_masuk(): void
     {
-        [$kandidat, $profil] = $this->buatKandidat();
+        [$kandidat, $profil] = $this->buatKandidat('Fajar Pratama');
         [$umkmUser, $umkmProfil] = $this->buatUmkm();
 
         $this->buatEvaluasiSelesai($umkmUser, $umkmProfil, $kandidat, $profil, 4, 'Proyek Pertama');

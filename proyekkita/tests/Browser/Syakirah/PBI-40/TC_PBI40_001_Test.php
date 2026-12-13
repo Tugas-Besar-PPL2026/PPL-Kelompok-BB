@@ -13,7 +13,7 @@ class TC_PBI40_001_Test extends DuskTestCase
 
     public function test_menampilkan_rata_rata_rating_satu_desimal_dan_jumlah_evaluasi(): void
     {
-        [$kandidat, $profil] = $this->buatKandidat();
+        [$kandidat, $profil] = $this->buatKandidat('Fajar Pratama');
         [$umkmUser, $umkmProfil] = $this->buatUmkm();
 
         foreach ([5, 4, 5] as $i => $rating) {

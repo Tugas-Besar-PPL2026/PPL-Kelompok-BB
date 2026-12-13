@@ -13,7 +13,7 @@ class TC_PBI40_004_Test extends DuskTestCase
 
     public function test_konsistensi_rata_rata_dan_jumlah_evaluasi_di_halaman_terkait(): void
     {
-        [$kandidat, $profil] = $this->buatKandidat();
+        [$kandidat, $profil] = $this->buatKandidat('Fajar Pratama');
         [$umkmUser, $umkmProfil] = $this->buatUmkm();
 
         foreach ([5, 4] as $i => $rating) {
@@ -25,9 +25,6 @@ class TC_PBI40_004_Test extends DuskTestCase
                 ->visit('/kandidat/riwayat-pengalaman')
                 ->waitForText('2 evaluasi')
                 ->assertSee('4,5');
-
-            // TODO: kalau test case di Excel juga mengecek halaman lain
-            // (mis. profil kandidat), tambahkan ->visit(...) di sini.
         });
     }
 }
