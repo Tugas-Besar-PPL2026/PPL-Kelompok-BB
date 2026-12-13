@@ -11,6 +11,8 @@ use App\Models\User;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use App\Enums\ApplicationStatus;
+use Illuminate\Database\Eloquent\Collection;
 
 
 class ProjectService
@@ -41,12 +43,29 @@ class ProjectService
         'application_deadline', 'target_completion_date', 'quota',
     ];
 
+        /** [PBI-42] Kolom material dan namanya di pesan notifikasi, sesuai urutan di pesan. */
+    public const MATERIAL_FIELDS = [
+        'description' => 'deskripsi pekerjaan',
+        'expected_output' => 'hasil yang diharapkan',
+        'application_deadline' => 'tenggat lamaran',
+        'target_completion_date' => 'target penyelesaian',
+    ];
+
+    /** [PBI-42] Status lamaran yang dianggap pelamar aktif dan diberi tahu saat ada perubahan material. */
+    public const ACTIVE_APPLICATION_STATUSES = [
+        ApplicationStatus::Pending,
+        ApplicationStatus::Shortlisted,
+        ApplicationStatus::Accepted,
+    ];
+
     /**
      * [PBI-22] Menyimpan perubahan proyek yang sudah dipublikasikan.
      * Status, published_at, kompensasi, termin, dan lamaran tidak disentuh.
-     * Mengembalikan false kalau tidak ada kolom yang berubah (tidak ada yang disimpan).
+     * [PBI-42] Kalau ada kolom material yang berubah, pelamar aktif diberi tahu di transaksi yang sama.
+     * Mengembalikan null kalau tidak ada kolom yang berubah (tidak ada yang disimpan),
+     * atau jumlah pelamar yang diberi tahu kalau perubahan disimpan.
      */
-    public function updatePublished(Project $project, array $data): bool
+    public function updatePublished(Project $project, array $data): ?int
     {
         return DB::transaction(function () use ($project, $data) {
             $project->fill(Arr::only($data, self::PUBLISHED_FIELDS));
@@ -55,13 +74,121 @@ class ProjectService
             $newSkills = collect($data['skills'])->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
 
             if (! $project->isDirty() && $oldSkills === $newSkills) {
-                return false;
+                return null;
             }
+
+            // [PBI-42] Dicatat sebelum save, karena setelah save isDirty() kembali false.
+            $materialLabels = collect(self::MATERIAL_FIELDS)
+                ->filter(fn (string $label, string $field) => $project->isDirty($field))
+                ->values()
+                ->all();
 
             $project->save();
             $project->skills()->sync($newSkills);
 
-            return true;
+            return $materialLabels ? $this->notifyMaterialChange($project, $materialLabels) : 0;
+        });
+    }
+
+    /** [PBI-42] Pelamar aktif proyek beserta profil dan akunnya. */
+    public function activeApplications(Project $project): Collection
+    {
+        return $project->applications()
+            ->whereIn('status', array_map(fn (ApplicationStatus $status) => $status->value, self::ACTIVE_APPLICATION_STATUSES))
+            ->with('candidateProfile.user:id,name')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /** [PBI-42] Isi notifikasi perubahan material, dipotong maksimal 255 karakter sesuai kolom message. */
+    public function materialChangeMessage(Project $project, array $materialLabels): string
+    {
+        $project->loadMissing('umkmProfile');
+
+        return mb_substr(
+            "Proyek {$project->title} diperbarui oleh {$project->umkmProfile->business_name}: "
+                . implode(', ', $materialLabels) . '. Buka detail proyek untuk melihat perubahan.',
+            0,
+            255
+        );
+    }
+
+    /** [PBI-42] Satu notifikasi untuk setiap pelamar aktif. Mengembalikan jumlah pelamar yang diberi tahu. */
+    private function notifyMaterialChange(Project $project, array $materialLabels): int
+    {
+        $message = $this->materialChangeMessage($project, $materialLabels);
+
+        $userIds = $this->activeApplications($project)
+            ->pluck('candidateProfile.user_id')
+            ->filter()
+            ->unique();
+
+        foreach ($userIds as $userId) {
+            Notification::create([
+                'user_id' => $userId,
+                'type' => 'perubahan_proyek',
+                'message' => $message,
+                'related_type' => Project::class,
+                'related_id' => $project->id,
+                'is_read' => false,
+            ]);
+        }
+
+        return $userIds->count();
+    }
+
+        /** [PBI-23] Pilihan alasan penutupan proyek (mockup 4.5.21). */
+    public const CLOSE_REASONS = [
+        'Kuota kandidat sudah terpenuhi',
+        'Kebutuhan proyek sudah terpenuhi',
+        'Proyek dibatalkan oleh UMKM',
+        'Tidak ada pelamar yang sesuai',
+    ];
+
+    /**
+     * [PBI-23] Menutup proyek Dipublikasikan dan memberi tahu pelamar yang belum diputuskan.
+     * Mengembalikan jumlah pelamar yang diberi tahu, atau null kalau proyek sudah tidak berstatus Dipublikasikan.
+     */
+    public function close(Project $project, string $reason): ?int
+    {
+        return DB::transaction(function () use ($project, $reason) {
+            // BR-08: status hanya diubah kalau masih published, jadi penutupan ganda tidak mengirim notifikasi dua kali.
+            $updated = Project::whereKey($project->id)
+                ->where('status', ProjectStatus::Published->value)
+                ->update(['status' => ProjectStatus::Closed->value]);
+
+            if ($updated === 0) {
+                return null;
+            }
+
+            $project->loadMissing('umkmProfile');
+            $message = mb_substr(
+                "Proyek {$project->title} sudah ditutup oleh {$project->umkmProfile->business_name} dan tidak menerima lamaran baru. Alasan: {$reason}.",
+                0,
+                255
+            );
+
+            // BR-07: hanya pelamar Menunggu Keputusan dan Terpilih Sementara, masing-masing satu notifikasi.
+            $userIds = $project->applications()
+                ->whereIn('status', [ApplicationStatus::Pending->value, ApplicationStatus::Shortlisted->value])
+                ->with('candidateProfile:id,user_id')
+                ->get()
+                ->pluck('candidateProfile.user_id')
+                ->filter()
+                ->unique();
+
+            foreach ($userIds as $userId) {
+                Notification::create([
+                    'user_id' => $userId,
+                    'type' => 'proyek',
+                    'message' => $message,
+                    'related_type' => Project::class,
+                    'related_id' => $project->id,
+                    'is_read' => false,
+                ]);
+            }
+
+            return $userIds->count();
         });
     }
     /**

@@ -24,6 +24,7 @@ class AgreementCancellation extends Model
         'requested_by',
         'reason',
         'status',
+        'response_note', // [PBI-28] catatan tanggapan pihak lain
         'responded_at',
     ];
 
@@ -44,5 +45,17 @@ class AgreementCancellation extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    /** [PBI-28] Masih menunggu tanggapan pihak lain. */
+    public function isPending(): bool
+    {
+        return $this->status === CancellationStatus::Pending;
+    }
+
+    /** [PBI-27/28] Pengguna ini yang mengajukan permintaan pembatalan. */
+    public function isRequestedBy(User $user): bool
+    {
+        return (int) $this->requested_by === (int) $user->id;
     }
 }

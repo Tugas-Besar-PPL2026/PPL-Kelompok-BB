@@ -187,6 +187,53 @@ class DrafProyekTest extends TestCase
         $this->assertNotSame('Diubah Orang Lain', $project->fresh()->title);
     }
 
+        public function test_halaman_ubah_draf_menampilkan_data_tersimpan(): void
+    {
+        $project = $this->draft([
+            'title' => 'Katalog Digital Kopi Gayo',
+            'description' => 'Menyusun katalog digital untuk tiga varian kopi Gayo yang akan dibagikan ke reseller.',
+            'quota' => 4,
+            'total_compensation' => 3000000,
+        ]);
+
+        $this->actingAs($this->umkm)
+            ->get(route('umkm.proyek.edit', $project))
+            ->assertOk()
+            ->assertSee('value="Katalog Digital Kopi Gayo"', false)
+            ->assertSee('Menyusun katalog digital untuk tiga varian kopi Gayo yang akan dibagikan ke reseller.')
+            ->assertSee('value="4"', false)
+            ->assertSee('value="3000000"', false);
+    }
+
+    public function test_judul_maksimal_150_karakter(): void
+    {
+        $this->actingAs($this->umkm)
+            ->post(route('umkm.proyek.store'), $this->payload(['title' => str_repeat('a', 151)]))
+            ->assertSessionHasErrors(['title' => 'Judul proyek maksimal 150 karakter.']);
+        $this->assertSame(0, Project::count());
+
+        $this->actingAs($this->umkm)
+            ->post(route('umkm.proyek.store'), $this->payload(['title' => str_repeat('a', 150)]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(150, mb_strlen(Project::sole()->title));
+    }
+
+    public function test_batas_atas_kuota_dan_kompensasi_diterima(): void
+    {
+        $this->actingAs($this->umkm)
+            ->post(route('umkm.proyek.store'), $this->payload([
+                'quota' => 1000,
+                'total_compensation' => 9999999999,
+                'payment_method' => 'sekali',
+                'terms' => [['amount' => 9999999999, 'condition' => 'Dibayar penuh setelah file desain final diserahkan dan disetujui']],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $project = Project::sole();
+        $this->assertSame(1000, $project->quota);
+        $this->assertEquals(9999999999, (float) $project->total_compensation);
+    }
+
     /** Draf milik UMKM uji. */
     private function draft(array $overrides = []): Project
     {

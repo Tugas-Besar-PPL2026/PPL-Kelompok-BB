@@ -9,6 +9,7 @@
 
 .env
 .env.*
+.env.dusk.local
 !.env.example
 !.env.dusk.example
 
