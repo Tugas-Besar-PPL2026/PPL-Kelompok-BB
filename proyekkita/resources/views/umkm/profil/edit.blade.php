@@ -64,7 +64,10 @@
 
 
 @section('content')
-    @php $status = $profile?->verification_status; @endphp
+    @php
+        $status = $profile?->verification_status;
+        $displayAverage = $averageFormatted ?? ($average ? number_format((float) $average, 1, ',', '') : null);
+    @endphp
 
     <div class="ph">
         <div>
@@ -259,10 +262,11 @@
 
                 <section class="card">
                     <div class="ch"><i data-lucide="star" class="ic" width="20" height="20"></i><h3>Rata-rata Penilaian dari Kandidat</h3></div>
-                    @if ($average)
+                    @if ($ratingCount > 0 && $displayAverage !== null)
+                        @php $starAvg = (float) ($average ?? str_replace(',', '.', $displayAverage)); @endphp
                         <div dusk="rata-rata-rating">
-                            <span style="font-size:32px;font-weight:700" dusk="nilai-rating">{{ number_format($average, 1, ',', '') }}</span>
-                            <span style="color:#F59E0B">{{ str_repeat('★', (int) round($average)) }}</span>
+                            <span style="font-size:32px;font-weight:700" dusk="nilai-rating">{{ $displayAverage }}</span>
+                            <span style="color:#F59E0B">{{ str_repeat('★', (int) round($starAvg)) }}</span>
                             <div class="sub" dusk="jumlah-evaluasi">berdasarkan {{ $ratingCount }} evaluasi</div>
                         </div>
                         @foreach ([5, 4, 3, 2, 1] as $star)
@@ -277,7 +281,7 @@
                             </div>
                         @endforeach
                     @else
-                        <p class="sub" dusk="rata-rata-rating">Belum ada penilaian.</p>
+                        <p class="sub" dusk="rata-rata-rating">Belum ada penilaian</p>
                     @endif
                 </section>
             </div>

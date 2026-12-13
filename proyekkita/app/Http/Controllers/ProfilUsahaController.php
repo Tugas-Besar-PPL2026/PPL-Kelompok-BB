@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureUmkmProfileExists;
 use App\Http\Requests\UmkmProfileRequest;
 use App\Models\UmkmProfile;
 use App\Models\User;
+use App\Services\RatingSummaryService;
 use App\Services\UmkmProfileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,10 @@ use Illuminate\View\View;
 /** [PBI-01 / FR-02] UMKM mengelola profil usaha dan melihat status verifikasi serta rating. */
 class ProfilUsahaController extends Controller
 {
-    public function __construct(private UmkmProfileService $profiles) {}
+    public function __construct(
+        private UmkmProfileService $profiles,
+        private RatingSummaryService $ratingSummary,
+    ) {}
 
     public function edit(Request $request): View
     {
@@ -22,7 +26,7 @@ class ProfilUsahaController extends Controller
         abort_unless($user?->isUmkm(), 403);
 
         $profile = $user->umkmProfile;
-        $ratingCount = $user->receivedEvaluations()->count();
+        $ratingStats = $this->ratingSummary->forReviewee($user->id);
         $distribution = $user->receivedEvaluations()
             ->selectRaw('rating, count(*) as total')
             ->groupBy('rating')
@@ -30,8 +34,9 @@ class ProfilUsahaController extends Controller
 
         return view('umkm.profil.edit', [
             'profile' => $profile,
-            'average' => $profile?->averageRating(),
-            'ratingCount' => $ratingCount,
+            'average' => $ratingStats['average_raw'],
+            'averageFormatted' => $ratingStats['average_formatted'],
+            'ratingCount' => $ratingStats['count'],
             'distribution' => $distribution,
             // Nilai awal isian Profil Usaha. Profil yang sudah tersimpan selalu diutamakan; Nama UMKM dari registrasi
             // (users.name) hanya dipakai sebagai prefill bila profil belum ada. Tidak ada data yang ditulis di sini.

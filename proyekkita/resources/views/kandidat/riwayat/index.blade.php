@@ -1,11 +1,11 @@
 {{--
-    [PBI-39 / FR-xx] Riwayat & Evaluasi (Kandidat).
-    Variabel (CandidateHistoryController@index):
-    - $tab      : tab aktif ('proyek' | 'evaluasi')
-    - $counts   : jumlah per tab
-    - $stats    : kartu ringkasan (averageRating, evaluationCount, completedCount, latestTitle, latestMonth)
-    - $projects : LengthAwarePaginator untuk tab 'proyek' (hanya diisi bila $tab === 'proyek')
-    - $given    : LengthAwarePaginator untuk tab 'evaluasi' (hanya diisi bila $tab === 'evaluasi')
+    [PBI-39 / PBI-40] Riwayat & Evaluasi (Kandidat).
+    Variabel:
+- $tab      : tab aktif ('proyek' | 'evaluasi')
+- $counts   : jumlah per tab
+- $stats    : kartu ringkasan (averageRating, evaluationCount, completedCount, latestTitle, latestMonth)
+- $projects : LengthAwarePaginator untuk tab 'proyek' (hanya diisi bila $tab === 'proyek')
+- $given    : LengthAwarePaginator untuk tab 'evaluasi' (hanya diisi bila $tab === 'evaluasi')
 --}}
 @extends('layouts.app')
 
@@ -16,6 +16,12 @@
 @endpush
 
 @section('content')
+    @php
+        $avgRating = $stats['averageRating'] ?? null;
+        $evalCount = (int) ($stats['evaluationCount'] ?? 0);
+        $completedCount = (int) ($stats['completedCount'] ?? 0);
+    @endphp
+
     <div class="ph">
         <div>
             <h1>Riwayat Pengalaman Kerja</h1>
@@ -27,26 +33,26 @@
         <div class="stat" dusk="metrik-rata-rata">
             <div class="l">Rata-rata penilaian</div>
             <div class="v num" dusk="nilai-rata-rata">
-                @if ($stats['averageRating'] !== null)
-                    @php $filled = (int) round($stats['averageRating']); @endphp
-                    {{ number_format($stats['averageRating'], 1, ',', '.') }}
+                @if ($avgRating !== null && $evalCount > 0)
+                    @php $filled = (int) round((float) $avgRating); @endphp
+                    {{ number_format((float) $avgRating, 1, ',', '.') }}
                     <span class="star" aria-hidden="true">{!! str_repeat('★', $filled) !!}<span class="off">{!! str_repeat('★', 5 - $filled) !!}</span></span>
                 @else
-                    -
+                    Belum ada penilaian
                 @endif
             </div>
-            <div class="s">
-                @if ($stats['averageRating'] !== null)
-                    dari {{ $stats['evaluationCount'] }} evaluasi UMKM
+            <div class="s" dusk="jumlah-evaluasi">
+                @if ($avgRating !== null && $evalCount > 0)
+                    dari {{ $evalCount }} evaluasi ({{ $evalCount }} evaluasi UMKM)
                 @else
-                    belum ada evaluasi
+                    Belum ada penilaian — belum ada evaluasi
                 @endif
             </div>
         </div>
 
         <div class="stat" dusk="metrik-proyek-selesai">
             <div class="l">Proyek selesai</div>
-            <div class="v num" dusk="nilai-proyek-selesai">{{ $stats['completedCount'] }}</div>
+            <div class="v num" dusk="nilai-proyek-selesai">{{ $completedCount }}</div>
             <div class="s">melalui ProyekKita</div>
         </div>
 

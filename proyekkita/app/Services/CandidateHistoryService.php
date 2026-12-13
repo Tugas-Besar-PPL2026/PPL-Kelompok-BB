@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
- * [PBI-39 / FR-xx] Riwayat Pengalaman Kerja (Kandidat): proyek yang kesepakatannya sudah Selesai,
+ * [PBI-39 / PBI-40 / FR-xx] Riwayat Pengalaman Kerja (Kandidat): proyek yang kesepakatannya sudah Selesai,
  * beserta evaluasi yang diterima dari UMKM, dan evaluasi yang sudah diberikan kandidat ke UMKM.
  *
  * Halaman ini hanya membaca data. Evaluasi sendiri dibuat di PBI-37 (UMKM menilai kandidat) dan
@@ -33,6 +33,10 @@ class CandidateHistoryService
 
     /** [BR-39-12] Riwayat dipaginasi, 10 proyek per halaman. */
     public const PER_PAGE = 10;
+
+    public function __construct(
+        private readonly RatingSummaryService $ratingSummary = new RatingSummaryService(),
+    ) {}
 
     /** Kesepakatan Selesai milik kandidat, terbaru (tanggal mulai/approved_at) dulu. */
     private function completedAgreementsQuery(?CandidateProfile $profile): Builder
@@ -56,10 +60,16 @@ class CandidateHistoryService
     {
         $user = $profile?->user;
         $latest = $this->completedAgreementsQuery($profile)->first();
+        $summary = $user ? $this->ratingSummary->forReviewee($user->id) : [
+            'average_raw' => null,
+            'average_formatted' => null,
+            'count' => 0,
+        ];
 
         return [
-            'averageRating' => $user?->averageRating(),
-            'evaluationCount' => $user?->receivedEvaluations()->count() ?? 0,
+            'averageRating' => $summary['average_raw'],
+            'averageFormatted' => $summary['average_formatted'],
+            'evaluationCount' => $summary['count'],
             'completedCount' => $this->completedAgreementsQuery($profile)->count(),
             'latestTitle' => $latest?->application?->project?->title,
             'latestMonth' => $latest?->deadline ? $latest->deadline->copy()->locale('id')->translatedFormat('M Y') : null,

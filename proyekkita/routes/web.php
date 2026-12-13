@@ -82,6 +82,9 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::put('profil/pengalaman/{experience}', [CandidateExperienceController::class, 'update'])->name('profil.pengalaman.update');
     Route::delete('profil/pengalaman/{experience}', [CandidateExperienceController::class, 'destroy'])->name('profil.pengalaman.destroy');
 
+    // PBI-40: riwayat pengalaman kerja & rata-rata penilaian kandidat
+    Route::get('riwayat-pengalaman', [CandidateExperienceController::class, 'history'])->name('riwayat.index');
+
     // PBI-05: portofolio kandidat
     Route::get('profil/portofolio', [CandidatePortfolioController::class, 'edit'])->name('profil.portofolio');
     Route::post('profil/portofolio', [CandidatePortfolioController::class, 'store'])->name('profil.portofolio.store');
@@ -175,7 +178,7 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->name('kesepakatan.evaluasi.store');
 
     // PBI-39: kandidat melihat riwayat pengalaman kerja dan evaluasi yang ia berikan ke UMKM
-    Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.index');
+    Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.rekap.index');
 });
 
 // Middleware untuk UMKM
