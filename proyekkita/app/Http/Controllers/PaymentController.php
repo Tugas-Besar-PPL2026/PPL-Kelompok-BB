@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Http\Controllers;
@@ -7,6 +8,7 @@ use App\Models\Agreement;
 use App\Models\PaymentTerm;
 use App\Services\PaymentRecordingService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -19,7 +21,15 @@ class PaymentController extends Controller
 
     public function index(Request $request, Agreement $agreement): View
     {
-        $agreement->load(['application.project.umkmProfile', 'application.project.paymentTerms', 'application.candidateProfile.user', 'payments.paymentTerm']);
+        // Hanya UMKM pemilik proyek yang boleh membuka halaman ini.
+        Gate::authorize('manage', $agreement);
+
+        $agreement->load([
+            'application.project.umkmProfile',
+            'application.project.paymentTerms',
+            'application.candidateProfile.user',
+            'payments.paymentTerm',
+        ]);
 
         $pemilikId = $agreement->application?->project?->umkmProfile?->user_id;
         abort_unless($pemilikId !== null && (int) $pemilikId === (int) $request->user()->id, 403);
@@ -36,6 +46,8 @@ class PaymentController extends Controller
 
     public function store(StorePaymentRequest $request, Agreement $agreement): RedirectResponse
     {
+        Gate::authorize('manage', $agreement);
+
         $agreement->load('application.project');
         $paymentTerm = PaymentTerm::query()->findOrFail($request->integer('payment_term_id'));
 
@@ -46,14 +58,14 @@ class PaymentController extends Controller
                 data: $request->validated(),
                 proofFile: $request->file('proof_file')
             );
+
+            return redirect()
+                ->route('umkm.kesepakatan.pembayaran.index', $agreement)
+                ->with('success', "Pembayaran Termin {$paymentTerm->term_number} beserta bukti transfer berhasil dicatat.");
         } catch (InvalidArgumentException $e) {
             return back()
                 ->withInput()
                 ->withErrors(['payment_term_id' => $e->getMessage()]);
         }
-
-        return redirect()
-            ->action([self::class, 'index'], $agreement)
-            ->with('success', "Pembayaran Termin {$paymentTerm->term_number} beserta bukti transfer berhasil dicatat.");
     }
 }
