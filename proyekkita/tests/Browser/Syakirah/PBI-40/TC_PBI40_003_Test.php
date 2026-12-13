@@ -13,21 +13,22 @@ class TC_PBI40_003_Test extends DuskTestCase
 
     public function test_pembaruan_otomatis_rata_rata_saat_evaluasi_baru_masuk(): void
     {
-        [$kandidat, $profil] = $this->buatKandidat('Fajar Pratama');
+        [$kandidat, $profil] = $this->buatKandidat('Maddie Elordi');
         [$umkmUser, $umkmProfil] = $this->buatUmkm();
 
         $this->buatEvaluasiSelesai($umkmUser, $umkmProfil, $kandidat, $profil, 4, 'Proyek Pertama');
 
         $this->browse(function (Browser $browser) use ($kandidat, $profil, $umkmUser, $umkmProfil) {
             $browser->loginAs($kandidat)
-                ->visit('/kandidat/riwayat-pengalaman')
-                ->waitForText('1 evaluasi')
-                ->assertSee('4,0');
+                ->visit('/kandidat/riwayat')
+                ->waitForText('Rata-rata penilaian')
+                ->assertSee('4,0')
+                ->assertSee('dari 1 evaluasi');
 
             $this->buatEvaluasiSelesai($umkmUser, $umkmProfil, $kandidat, $profil, 5, 'Proyek Kedua');
 
             $browser->refresh()
-                ->waitForText('2 evaluasi')
+                ->waitForText('dari 2 evaluasi')
                 ->assertSee('4,5');
         });
     }

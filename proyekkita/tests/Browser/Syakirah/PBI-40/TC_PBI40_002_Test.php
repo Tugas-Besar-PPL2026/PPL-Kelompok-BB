@@ -13,12 +13,16 @@ class TC_PBI40_002_Test extends DuskTestCase
 
     public function test_menampilkan_belum_ada_penilaian_saat_jumlah_evaluasi_nol(): void
     {
-        [$kandidat] = $this->buatKandidat('Fajar Pratama');
+        [$kandidat] = $this->buatKandidat('Maddie Elordi');
 
         $this->browse(function (Browser $browser) use ($kandidat) {
             $browser->loginAs($kandidat)
-                ->visit('/kandidat/riwayat-pengalaman')
-                ->waitForText('Belum ada penilaian')
+                ->visit('/kandidat/riwayat')
+                ->waitForText('Riwayat Pengalaman Kerja');
+
+            $this->dumpHalaman($browser); // DEBUG: hapus setelah lolos
+
+            $browser->assertSee('Belum ada penilaian')
                 ->assertDontSee('NaN');
         });
     }

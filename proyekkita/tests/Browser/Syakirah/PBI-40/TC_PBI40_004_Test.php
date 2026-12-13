@@ -13,7 +13,7 @@ class TC_PBI40_004_Test extends DuskTestCase
 
     public function test_konsistensi_rata_rata_dan_jumlah_evaluasi_di_halaman_terkait(): void
     {
-        [$kandidat, $profil] = $this->buatKandidat('Fajar Pratama');
+        [$kandidat, $profil] = $this->buatKandidat('Maddie Elordi');
         [$umkmUser, $umkmProfil] = $this->buatUmkm();
 
         foreach ([5, 4] as $i => $rating) {
@@ -22,9 +22,12 @@ class TC_PBI40_004_Test extends DuskTestCase
 
         $this->browse(function (Browser $browser) use ($kandidat) {
             $browser->loginAs($kandidat)
-                ->visit('/kandidat/riwayat-pengalaman')
-                ->waitForText('2 evaluasi')
-                ->assertSee('4,5');
+                ->visit('/kandidat/riwayat')
+                ->waitForText('Rata-rata penilaian')
+                ->assertSee('4,5')
+                ->assertSee('dari 2 evaluasi')
+                ->assertSee('Proyek Konsistensi 0')
+                ->assertSee('Proyek Konsistensi 1');
         });
     }
 }
