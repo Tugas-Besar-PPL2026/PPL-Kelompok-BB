@@ -9,6 +9,7 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CandidateApplicationController;
 use App\Http\Controllers\CandidateExperienceController;
+use App\Http\Controllers\CandidateHistoryController;
 use App\Http\Controllers\CandidatePortfolioController;
 use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\CandidateSelectionController;
@@ -141,18 +142,21 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->whereNumber('agreement')
         ->name('kesepakatan.pembatalan.store');
 
-    // PBI-28: kandidat menanggapi permintaan pembatalan dari UMKM
-    Route::get('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'show'])
-        ->whereNumber('agreement')
+    // PBI-28: kandidat menanggapi permintaan pembatalan dari UMKM (per pengajuan)
+    Route::get('kesepakatan/{agreement}/pembatalan/{cancellation}', [AgreementCancellationController::class, 'show'])
+        ->whereNumber(['agreement', 'cancellation'])
         ->name('kesepakatan.pembatalan.show');
-    Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
-        ->whereNumber('agreement')
+    Route::post('kesepakatan/{agreement}/pembatalan/{cancellation}/tanggapan', [AgreementCancellationController::class, 'respond'])
+        ->whereNumber(['agreement', 'cancellation'])
         ->name('kesepakatan.pembatalan.respond');
 
     // PBI-29: kandidat melaporkan progres pekerjaan pada kesepakatan aktif
     Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.progres.store');
+
+    // PBI-39: kandidat melihat riwayat pengalaman kerja dan evaluasi yang ia berikan ke UMKM
+    Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.index');
 });
 
 // Middleware untuk UMKM
@@ -232,13 +236,13 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->whereNumber('agreement')
         ->name('kesepakatan.pembatalan.store');
 
-    // PBI-28: UMKM menanggapi permintaan pembatalan dari kandidat
-    Route::get('kesepakatan/{agreement}/pembatalan', [AgreementCancellationController::class, 'show'])
-        ->whereNumber('agreement')
+    // PBI-28: UMKM menanggapi permintaan pembatalan dari kandidat (per pengajuan)
+    Route::get('kesepakatan/{agreement}/pembatalan/{cancellation}', [AgreementCancellationController::class, 'show'])
+        ->whereNumber(['agreement', 'cancellation'])
         ->name('kesepakatan.pembatalan.show');
 
-    Route::post('kesepakatan/{agreement}/pembatalan/tanggapan', [AgreementCancellationController::class, 'respond'])
-        ->whereNumber('agreement')
+    Route::post('kesepakatan/{agreement}/pembatalan/{cancellation}/tanggapan', [AgreementCancellationController::class, 'respond'])
+        ->whereNumber(['agreement', 'cancellation'])
         ->name('kesepakatan.pembatalan.respond');
 });
 

@@ -2,16 +2,18 @@
     [PBI-26] Detail kesepakatan yang dipilih, dipakai halaman Kesepakatan & Progres UMKM dan Kandidat.
     Variabel: $detail (AgreementListService::detail), $role ('umkm' | 'kandidat').
     Hanya membaca data kecuali form Laporkan Progres Pekerjaan (PBI-29, kandidat-only).
+    Riwayat Progres (PBI-29/30) tampil untuk kedua role, baca saja.
     Pembayaran dan pembatalan pada mockup adalah PBI lain dan tidak dibuat di sini.
-    [PBI-29] Mengambil data progresnya sendiri lewat ProgressUpdateService di bawah
-    (controller PBI-26 tidak perlu tahu soal PBI-29).
+    [PBI-29/30] Mengambil data progresnya sendiri lewat ProgressUpdateService di bawah
+    (controller PBI-26 tidak perlu tahu soal PBI-29/30).
 --}}
 @php
     use App\Enums\AgreementStatus;
     use App\Support\SelectionPresenter;
 
     $agreement = $detail['agreement'];
-    $progresDetail = $role === 'kandidat' ? app(\App\Services\ProgressUpdateService::class)->page($agreement) : null;
+    // [PBI-30] UMKM juga memantau riwayat progres (baca saja), lewat service yang sama dengan PBI-29.
+    $progresDetail = app(\App\Services\ProgressUpdateService::class)->page($agreement);
     $status = $agreement->status;
     $stageIcon = ['done' => 'circle-check', 'current' => 'circle-dot', 'todo' => 'circle'];
     $withName = $role === 'umkm'
@@ -144,13 +146,20 @@
                     </a>
                 </div>
             @endif
+
+            {{-- [PBI-27/28] Ajukan / tanggapi pembatalan dan riwayatnya --}}
+            @include('kesepakatan._pembatalan', ['detail' => $detail, 'role' => $role])
         </section>
     </div>
 
-    @if ($role === 'kandidat')
-        {{-- [PBI-29 / BR-29-11] Riwayat Progres (baca saja), tampil untuk kesepakatan Aktif maupun tidak. --}}
-        <div class="mt16">
-            @include('kandidat.kesepakatan._riwayat-progres', ['history' => $progresDetail['history']])
-        </div>
-    @endif
+    {{-- [PBI-29/30 / BR-29-11] Riwayat Progres (baca saja), tampil untuk UMKM dan kandidat, kesepakatan Aktif maupun tidak. --}}
+    <div class="mt16">
+        @include('kandidat.kesepakatan._riwayat-progres', [
+            'history' => $progresDetail['history'],
+            'paginator' => $progresDetail['historyPaginator'],
+            'percentage' => $progresDetail['percentage'],
+            'lastReportedAt' => $progresDetail['lastReportedAt'],
+            'hasHistory' => $progresDetail['hasHistory'],
+        ])
+    </div>
 </div>
