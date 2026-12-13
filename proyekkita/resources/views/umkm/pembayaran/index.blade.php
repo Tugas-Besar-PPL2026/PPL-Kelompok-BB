@@ -242,9 +242,22 @@
                         <td>{{ $rp($term->amount) }}</td>
 
                         <td>
-                            <span class="bd {{ $payment?->status?->badge() ?? 'grey' }}">
-                                {{ $payment?->status?->label() ?? 'Belum Dibayar' }}
-                            </span>
+                            @if ($payment?->status)
+                                <span class="badge {{ $payment->status->badge() }}">
+                                    {{ $payment->status->label() }}
+                                </span>
+                            @else
+                                <span class="badge grey">Belum Dibayar</span>
+                            @endif
+
+                            @if ($payment?->status?->value === 'reported' && $payment->candidate_note)
+                                <div class="err-text">
+                                    <b>Laporan kandidat:</b> {{ $payment->candidate_note }}
+                                </div>
+                                <div class="err-text">
+                                    Periksa transfer, lalu catat ulang pembayaran lewat formulir di bawah.
+                                </div>
+                            @endif
                         </td>
 
                         <td>

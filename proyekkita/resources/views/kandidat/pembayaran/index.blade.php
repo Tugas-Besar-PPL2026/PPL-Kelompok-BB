@@ -28,7 +28,7 @@
     </div>
 
     <div class="grid g4">
-        @foreach (['confirmed' => 'Dikonfirmasi diterima', 'paid' => 'Perlu konfirmasi', 'pending' => 'Belum dibayar', 'cancelled' => 'Dibatalkan'] as $key => $label)
+        @foreach (['confirmed' => 'Dikonfirmasi diterima', 'paid' => 'Perlu konfirmasi', 'reported' => 'Dilaporkan belum diterima', 'pending' => 'Belum dibayar', 'cancelled' => 'Dibatalkan'] as $key => $label)
             <div class="stat" dusk="ringkasan-{{ $key }}">
                 <div class="l">{{ $label }}</div>
                 <div class="v">{{ AgreementPresenter::rupiah($summary[$key]['total']) }}</div>
@@ -103,6 +103,10 @@
 
             @if ($payment->candidate_note)
                 <div class="sub mt12" dusk="catatan-laporan"><b>Catatan laporan Anda:</b> {{ $payment->candidate_note }}</div>
+            @endif
+
+            @if ($selected['status']->value === 'reported')
+                <div class="sub mt12" dusk="info-dilaporkan">Laporan Anda sudah dikirim ke UMKM. Menunggu UMKM memeriksa dan mencatat ulang pembayaran.</div>
             @endif
 
             @if ($selected['status']->value === 'paid')

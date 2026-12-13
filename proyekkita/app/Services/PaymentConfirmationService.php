@@ -17,6 +17,7 @@ use InvalidArgumentException;
 
 /**
  * [PBI-35 / FR-16] Kandidat melihat dan mengonfirmasi penerimaan pembayaran.
+ * [PBI-36 / FR-16] Kandidat melaporkan pembayaran yang belum diterima.
  * Kesepakatan Selesai bila hasil disetujui DAN seluruh termin sudah dikonfirmasi.
  */
 class PaymentConfirmationService
@@ -58,7 +59,7 @@ class PaymentConfirmationService
     /** @return array<string, array{total: float, count: int}> */
     public function summary(Collection $rows): array
     {
-        return collect([PaymentStatus::Confirmed, PaymentStatus::Paid, PaymentStatus::Pending, PaymentStatus::Cancelled])
+        return collect([PaymentStatus::Confirmed, PaymentStatus::Paid, PaymentStatus::Reported, PaymentStatus::Pending, PaymentStatus::Cancelled])
             ->mapWithKeys(function (PaymentStatus $status) use ($rows) {
                 $matching = $rows->where('status', $status);
 
