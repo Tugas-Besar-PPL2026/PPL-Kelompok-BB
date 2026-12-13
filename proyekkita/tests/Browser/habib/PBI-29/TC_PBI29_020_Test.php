@@ -2,54 +2,54 @@
 
 namespace Tests\Browser\habib\PBI29;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Laravel\Dusk\Browser;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-020: Pengecekan integrasi dengan PBI terkait (regresi).
- * Progres terbaru terbaca oleh daftar kesepakatan UMKM (PBI-26/30) dan linimasa Penyerahan Hasil (PBI-31);
- * pelaporan tidak memblokir penyerahan hasil. Semua bagian ini memakai ulang Agreement::progressUpdates()
- * dan AgreementPresenter::latestProgress() yang sudah ada sebelum PBI-29, sehingga tidak ada kode
- * tambahan yang perlu dibuat untuk memenuhi ini.
+ * TC-PBI29-020 (Dusk): Pengecekan integrasi dengan PBI terkait (regresi).
+ * Progres terbaru terbaca oleh daftar kesepakatan UMKM (PBI-26/30) dan linimasa Penyerahan Hasil
+ * (PBI-31); pelaporan tidak memblokir penyerahan hasil.
  */
-class TC_PBI29_020_Test extends TestCase
+class TC_PBI29_020_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_020_progres_terbaca_oleh_daftar_dan_penyerahan_hasil(): void
     {
-        $this->disableCsrf();
         $agreement = $this->makeAgreementWithTwoReports();
+        $candidate = $this->candidateOf($agreement);
+        $umkm = $this->umkmOf($agreement);
+        $note = 'Desain label 3 SKU final. Mulai menyusun katalog PDF halaman 1-5 dengan foto produk dari UMKM.';
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->post(route('kandidat.kesepakatan.progres.store', $agreement), [
-                'percentage' => 70,
-                'note' => 'Desain label 3 SKU final. Mulai menyusun katalog PDF halaman 1-5 dengan foto produk dari UMKM.',
-            ])
-            ->assertSessionHas('success', 'Pembaruan progres berhasil dikirim.');
+        $this->browse(function (Browser $browser) use ($candidate, $umkm, $agreement, $note) {
+            $browser = $this->bukaDetailKandidatViaMenu($browser, $candidate, $agreement);
+            $this->kirimProgres($browser, 70, $note)
+                ->assertSee('Pembaruan progres berhasil dikirim.');
 
-        // Linimasa Penyerahan Hasil (PBI-31) membaca progres terbaru; penyerahan hasil tetap tersedia.
-        $this->actingAs($this->candidateOf($agreement))
-            ->get(route('kandidat.kesepakatan.penyerahan.index', $agreement))
-            ->assertOk()
-            ->assertSee('Progres 70%')
-            ->assertSee('Kirim Hasil Pekerjaan');
+            // Linimasa Penyerahan Hasil (PBI-31) membaca progres terbaru; penyerahan hasil tetap tersedia.
+            $browser->visit(route('kandidat.kesepakatan.penyerahan.index', $agreement))
+                ->waitForText('Progres 70%')
+                ->assertSee('Progres 70%')
+                ->assertSee('Kirim Hasil Pekerjaan')
+                ->screenshot('TC_PBI29_020_penyerahan_hasil');
 
-        // Kartu daftar kesepakatan kandidat (PBI-26) menampilkan bar progres 70%.
-        $this->actingAs($this->candidateOf($agreement))
-            ->get(route('kandidat.kesepakatan.index'))
-            ->assertOk()
-            ->assertSee('70%');
+            // Kartu daftar kesepakatan kandidat (PBI-26) menampilkan bar progres 70%.
+            $browser->visit(route('kandidat.kesepakatan.index'))
+                ->waitFor('@daftar-kesepakatan')
+                ->assertSee('70%')
+                ->screenshot('TC_PBI29_020_daftar_kandidat');
 
-        // Kartu daftar kesepakatan UMKM (PBI-30) menampilkan bar progres 70% yang sama.
-        $this->actingAs($this->umkmOf($agreement))
-            ->get(route('umkm.kesepakatan.index'))
-            ->assertOk()
-            ->assertSee('70%');
+            // Kartu daftar kesepakatan UMKM (PBI-30) menampilkan bar progres 70% yang sama.
+            $browser->loginAs($umkm)
+                ->visit(route('umkm.kesepakatan.index'))
+                ->waitFor('@daftar-kesepakatan')
+                ->assertSee('70%')
+                ->screenshot('TC_PBI29_020_daftar_umkm');
+        });
 
         $this->assertDatabaseCount('progress_updates', 3);
     }
 }
-

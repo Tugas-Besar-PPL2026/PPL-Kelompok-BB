@@ -2,30 +2,33 @@
 
 namespace Tests\Browser\habib\PBI29;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Laravel\Dusk\Browser;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-016: Pengecekan keadaan kosong (belum ada laporan progres).
+ * TC-PBI29-016 (Dusk): Pengecekan keadaan kosong (belum ada laporan progres).
  * Kesepakatan Aktif tanpa riwayat menampilkan keadaan kosong yang jelas dan form tetap dapat dipakai.
  */
-class TC_PBI29_016_Test extends TestCase
+class TC_PBI29_016_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_016_keadaan_kosong_sebelum_ada_laporan(): void
     {
         $agreement = $this->makeAgreement();
+        $candidate = $this->candidateOf($agreement);
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->get(route('kandidat.kesepakatan.show', $agreement))
-            ->assertOk()
-            ->assertSee('0 pembaruan')
-            ->assertSee('Belum ada pembaruan progres.')
-            ->assertSee('Belum ada laporan sebelumnya.')
-            ->assertSee('Kirim Pembaruan Progres');
+        $this->browse(function (Browser $browser) use ($candidate, $agreement) {
+            $this->bukaDetailKandidatViaMenu($browser, $candidate, $agreement)
+                ->assertSeeIn('@riwayat-progres', '0 pembaruan')
+                ->assertSeeIn('@riwayat-kosong', 'Belum ada pembaruan progres.')
+                ->assertSee('Belum ada laporan sebelumnya.')
+                ->assertVisible('@form-progres')
+                ->assertSee('Kirim Pembaruan Progres')
+                ->screenshot('TC_PBI29_016_keadaan_kosong');
+        });
     }
 }
-

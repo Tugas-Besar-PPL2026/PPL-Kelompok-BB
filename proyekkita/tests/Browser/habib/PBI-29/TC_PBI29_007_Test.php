@@ -2,35 +2,38 @@
 
 namespace Tests\Browser\habib\PBI29;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Laravel\Dusk\Browser;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-007: Pengecekan validasi catatan progres wajib diisi.
+ * TC-PBI29-007 (Dusk): Pengecekan validasi catatan progres wajib diisi.
  * Catatan progres dikosongkan atau hanya berisi spasi ditolak dan isian persentase dipertahankan.
  */
-class TC_PBI29_007_Test extends TestCase
+class TC_PBI29_007_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_007_catatan_kosong_atau_hanya_spasi_ditolak(): void
     {
-        $this->disableCsrf();
         $agreement = $this->makeAgreementWithTwoReports();
+        $candidate = $this->candidateOf($agreement);
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->post(route('kandidat.kesepakatan.progres.store', $agreement), ['percentage' => 60, 'note' => ''])
-            ->assertSessionHasErrors(['note' => 'Catatan progres wajib diisi.'])
-            ->assertSessionHasInput('percentage', 60);
+        $this->browse(function (Browser $browser) use ($candidate, $agreement) {
+            $browser = $this->bukaDetailKandidatViaMenu($browser, $candidate, $agreement);
 
-        $this->actingAs($this->candidateOf($agreement))
-            ->post(route('kandidat.kesepakatan.progres.store', $agreement), ['percentage' => 60, 'note' => '     '])
-            ->assertSessionHasErrors(['note' => 'Catatan progres wajib diisi.'])
-            ->assertSessionHasInput('percentage', 60);
+            $this->kirimProgres($browser, 60, '')
+                ->assertSeeIn('@error-catatan', 'Catatan progres wajib diisi.')
+                ->assertInputValue('@input-persentase', '60');
+
+            $this->kirimProgres($browser, 60, '     ')
+                ->assertSeeIn('@error-catatan', 'Catatan progres wajib diisi.')
+                ->assertInputValue('@input-persentase', '60')
+                ->screenshot('TC_PBI29_007_catatan_kosong_atau_spasi');
+        });
 
         $this->assertDatabaseCount('progress_updates', 2);
     }
 }
-
