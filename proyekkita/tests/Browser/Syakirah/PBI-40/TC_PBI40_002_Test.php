@@ -14,11 +14,21 @@ class TC_PBI40_002_Test extends DuskTestCase
     public function test_menampilkan_belum_ada_penilaian_saat_jumlah_evaluasi_nol(): void
     {
         [$kandidat] = $this->buatKandidat('Maddie Elordi');
+        [$umkmUser] = $this->buatUmkm('Sweet Crumbs Bakery');
 
-        $this->browse(function (Browser $browser) use ($kandidat) {
+        $this->browse(function (Browser $browser) use ($kandidat, $umkmUser) {
+            // Sisi kandidat
             $browser->loginAs($kandidat)
                 ->visit('/kandidat/riwayat')
-                ->waitForText('Riwayat Pengalaman Kerja');
+                ->waitForText('Riwayat Pengalaman Kerja')
+                ->assertSee('Belum ada penilaian')
+                ->assertDontSee('NaN');
+
+            // Sisi UMKM
+            $browser->logout()
+                ->loginAs($umkmUser)
+                ->visit('/umkm/profil')
+                ->pause(1000);
 
             $this->dumpHalaman($browser); // DEBUG: hapus setelah lolos
 

@@ -58,15 +58,9 @@ trait MembuatDataEvaluasi
         return [$user, $profil];
     }
 
-    /** Membuat Project -> Application -> Agreement (Selesai) -> Evaluation dengan rating tertentu. */
-    protected function buatEvaluasiSelesai(
-        User $umkmUser,
-        UmkmProfile $umkmProfile,
-        User $kandidatUser,
-        CandidateProfile $kandidatProfil,
-        int $rating,
-        string $judul
-    ): Evaluation {
+    /** Membuat Project -> Application -> Agreement (Selesai). Dipakai bersama oleh helper evaluasi. */
+    private function buatAgreementSelesai(UmkmProfile $umkmProfile, CandidateProfile $kandidatProfil, string $judul, ?string $selesai = null): Agreement
+    {
         $kategori = Category::first() ?? Category::create([
             'name'      => 'Pemasaran & Konten',
             'is_active' => true,
@@ -93,17 +87,29 @@ trait MembuatDataEvaluasi
             'status'               => ApplicationStatus::Accepted,
         ]);
 
-        $agreement = Agreement::create([
+        return Agreement::create([
             'application_id'     => $application->id,
             'scope'              => 'Lingkup kerja',
             'deliverables'       => 'Hasil kerja',
-            'deadline'           => now()->addDays(5)->toDateString(),
+            'deadline'           => $selesai ?? now()->addDays(5)->toDateString(),
             'total_compensation' => 500000,
             'revision_limit'     => 2,
             'status'             => AgreementStatus::Completed,
             'sent_at'            => now(),
             'approved_at'        => now(),
         ]);
+    }
+
+    /** UMKM menilai kandidat: reviewer = UMKM, reviewee = kandidat. */
+    protected function buatEvaluasiSelesai(
+        User $umkmUser,
+        UmkmProfile $umkmProfile,
+        User $kandidatUser,
+        CandidateProfile $kandidatProfil,
+        int $rating,
+        string $judul
+    ): Evaluation {
+        $agreement = $this->buatAgreementSelesai($umkmProfile, $kandidatProfil, $judul);
 
         return Evaluation::create([
             'agreement_id' => $agreement->id,
@@ -114,14 +120,29 @@ trait MembuatDataEvaluasi
         ]);
     }
 
+    /** Kandidat menilai UMKM (arah sebaliknya): reviewer = kandidat, reviewee = UMKM. */
+    protected function buatEvaluasiUntukUmkm(
+        User $umkmUser,
+        UmkmProfile $umkmProfile,
+        User $kandidatUser,
+        CandidateProfile $kandidatProfil,
+        int $rating,
+        string $judul
+    ): Evaluation {
+        $agreement = $this->buatAgreementSelesai($umkmProfile, $kandidatProfil, $judul);
+
+        return Evaluation::create([
+            'agreement_id' => $agreement->id,
+            'reviewer_id'  => $kandidatUser->id,
+            'reviewee_id'  => $umkmUser->id,
+            'rating'       => $rating,
+            'comment'      => "Komentar untuk UMKM {$rating}",
+        ]);
+    }
+
     /** Data persis seperti mockup Riwayat Pengalaman Kerja: 4 proyek selesai, 4 evaluasi diterima, 4 evaluasi diberikan. */
     protected function buatRiwayatMockup(User $kandidat, CandidateProfile $profil): void
     {
-        $kategori = Category::first() ?? Category::create([
-            'name'      => 'Pemasaran & Konten',
-            'is_active' => true,
-        ]);
-
         $data = [
             ['umkm' => 'Kopi Nusantara', 'judul' => 'Redesain Katalog Digital & Label Kemasan', 'selesai' => '2026-12-01', 'rating' => 5,
              'komentar' => 'Desain rapi dan file siap cetak tanpa kendala di percetakan. Komunikatif, revisi dikerjakan cepat dan tepat sasaran.',
@@ -140,38 +161,7 @@ trait MembuatDataEvaluasi
         foreach ($data as $d) {
             [$umkmUser, $umkmProfil] = $this->buatUmkm($d['umkm']);
 
-            $project = Project::create([
-                'umkm_profile_id'        => $umkmProfil->id,
-                'category_id'            => $kategori->id,
-                'title'                  => $d['judul'],
-                'description'            => 'Deskripsi proyek',
-                'expected_output'        => 'Output proyek',
-                'application_deadline'   => now()->addDays(2)->toDateString(),
-                'target_completion_date' => now()->addDays(5)->toDateString(),
-                'quota'                  => 1,
-                'total_compensation'     => 500000,
-                'status'                 => ProjectStatus::Published,
-                'published_at'           => now(),
-            ]);
-
-            $application = Application::create([
-                'project_id'           => $project->id,
-                'candidate_profile_id' => $profil->id,
-                'message'              => 'Lamaran',
-                'status'               => ApplicationStatus::Accepted,
-            ]);
-
-            $agreement = Agreement::create([
-                'application_id'     => $application->id,
-                'scope'              => 'Lingkup kerja',
-                'deliverables'       => 'Hasil kerja',
-                'deadline'           => $d['selesai'],
-                'total_compensation' => 500000,
-                'revision_limit'     => 2,
-                'status'             => AgreementStatus::Completed,
-                'sent_at'            => now(),
-                'approved_at'        => now(),
-            ]);
+            $agreement = $this->buatAgreementSelesai($umkmProfil, $profil, $d['judul'], $d['selesai']);
 
             // Evaluasi diterima kandidat dari UMKM
             Evaluation::create([
