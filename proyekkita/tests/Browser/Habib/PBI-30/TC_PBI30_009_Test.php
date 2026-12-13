@@ -25,6 +25,16 @@ class TC_PBI30_009_Test extends DuskTestCase
         $admin = $this->makeAdmin();
         $url = route('umkm.kesepakatan.show', $agreement);
 
+        // Tamu diperiksa dulu, sebelum loginAs() pada blok lain: sesi/cookie browser Dusk
+        // bertahan antar panggilan browse() dalam satu test, jadi urutan ini penting agar
+        // pemeriksaan "tamu" benar-benar belum login.
+        $this->browse(function (Browser $browser) use ($url) {
+            $browser->visit($url)
+                ->waitForLocation('/login')
+                ->assertPathIs('/login')
+                ->screenshot('TC_PBI30_009_tamu_ke_login');
+        });
+
         $this->browse(function (Browser $browser) use ($kandidat, $url) {
             $browser->loginAs($kandidat)
                 ->visit($url)
@@ -37,13 +47,6 @@ class TC_PBI30_009_Test extends DuskTestCase
                 ->visit($url)
                 ->assertSee('403')
                 ->screenshot('TC_PBI30_009_admin_ditolak');
-        });
-
-        $this->browse(function (Browser $browser) use ($url) {
-            $browser->visit($url)
-                ->waitForLocation('/login')
-                ->assertPathIs('/login')
-                ->screenshot('TC_PBI30_009_tamu_ke_login');
         });
     }
 }

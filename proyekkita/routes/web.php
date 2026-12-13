@@ -9,6 +9,7 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CandidateApplicationController;
 use App\Http\Controllers\CandidateExperienceController;
+use App\Http\Controllers\CandidateHistoryController;
 use App\Http\Controllers\CandidatePortfolioController;
 use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\CandidateSelectionController;
@@ -153,6 +154,9 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
     Route::post('kesepakatan/{agreement}/progres', [ProgressUpdateController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.progres.store');
+
+    // PBI-39: kandidat melihat riwayat pengalaman kerja dan evaluasi yang ia berikan ke UMKM
+    Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.index');
 });
 
 // Middleware untuk UMKM

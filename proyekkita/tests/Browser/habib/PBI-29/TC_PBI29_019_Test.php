@@ -4,24 +4,27 @@ namespace Tests\Browser\habib\PBI29;
 
 use App\Exceptions\ProgressUpdateNotAllowedException;
 use App\Services\ProgressUpdateService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Browser\habib\Concerns\BuildsProgressTestData;
-use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Tests\Browser\habib\Concerns\MelaporkanProgresE2E;
+use Tests\DuskTestCase;
 
 /**
- * TC-PBI29-019: Pengecekan penanganan kegagalan penyimpanan.
+ * TC-PBI29-019 (Dusk): Pengecekan penanganan kegagalan penyimpanan.
  * Gagal simpan ke database menampilkan pesan gagal, isian dipertahankan, dan tidak ada data tersimpan;
  * pengiriman ulang setelah masalah teratasi berhasil.
  *
- * Excel merekomendasikan trigger MySQL sungguhan (M21: "Dusk dengan trigger MySQL"). Di sini kegagalan
- * disimulasikan dengan memanggil ProgressUpdateService langsung (melewati lapisan validasi HTTP) dengan
- * persentase 150, yang melanggar CHECK constraint asli progress_updates.percentage BETWEEN 0 AND 100
- * di MySQL — setara dengan trigger yang menolak INSERT, tanpa memalsukan facade DB sama sekali.
+ * Tidak dapat diuji lewat form sungguhan di browser: ProgressUpdateRequest sudah menolak persentase
+ * 150 pada lapis validasi HTTP (0-100) sebelum pernah mencapai database, sehingga tidak ada cara
+ * mengirim 150 lewat form sungguhan untuk memicu CHECK constraint yang sama seperti di excel (M21:
+ * "Dusk dengan trigger MySQL"). Kegagalan di sini disimulasikan dengan memanggil ProgressUpdateService
+ * langsung (melewati lapisan validasi HTTP) dengan persentase 150, yang melanggar CHECK constraint
+ * asli progress_updates.percentage BETWEEN 0 AND 100 di MySQL -- setara dengan trigger yang menolak
+ * INSERT, tanpa memalsukan facade DB sama sekali.
  */
-class TC_PBI29_019_Test extends TestCase
+class TC_PBI29_019_Test extends DuskTestCase
 {
-    use RefreshDatabase;
-    use BuildsProgressTestData;
+    use DatabaseMigrations;
+    use MelaporkanProgresE2E;
 
     public function test_TC_PBI29_019_kegagalan_penyimpanan_menampilkan_pesan_dan_tidak_menyimpan_data(): void
     {
