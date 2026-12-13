@@ -1,4 +1,3 @@
-
 {{--
     [PBI-26 / FR-12] Kesepakatan & Progres (UMKM)
     Mockup 4.5.25 (bagian daftar dan ringkasan kesepakatan).
@@ -6,15 +5,15 @@
     Data dari AgreementController@umkmIndex / @umkmShow.
 
     Variabel:
-    - $tabs       : daftar tab status
-    - $tab        : tab aktif
-    - $counts     : jumlah kesepakatan per status
-    - $items      : paginator kesepakatan
-    - $detail     : detail kesepakatan (null jika belum dipilih)
+- $tabs       : daftar tab status
+- $tab        : tab aktif
+- $counts     : jumlah kesepakatan per status
+- $items      : paginator kesepakatan
+- $detail     : detail kesepakatan (null jika belum dipilih)
 
     Tombol Buka:
-    - Draf         : halaman Susun Kesepakatan (PBI-24)
-    - Status lain  : detail kesepakatan di bawah tabel
+- Draf         : halaman Susun Kesepakatan (PBI-24)
+- Status lain  : detail kesepakatan di bawah tabel
 --}}
 
 @extends('layouts.app')
@@ -27,9 +26,8 @@
 
 @push('styles')
     @include('kesepakatan._gaya')
+    @includeIf('kesepakatan._gaya-pembatalan-progres')
 @endpush
-
-@include('kesepakatan._gaya-pembatalan-progres')
 
 @section('content')
     <div class="ph">

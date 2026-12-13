@@ -8,9 +8,10 @@ use App\Http\Controllers\ApplicationCancellationController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CandidateApplicationController;
+use App\Http\Controllers\CandidateEvaluationController;
 use App\Http\Controllers\CandidateExperienceController;
-use App\Http\Controllers\CandidatePaymentController;
 use App\Http\Controllers\CandidateHistoryController;
+use App\Http\Controllers\CandidatePaymentController;
 use App\Http\Controllers\CandidatePortfolioController;
 use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\CandidateSelectionController;
@@ -33,14 +34,12 @@ use App\Http\Controllers\UmkmVerificationController;
 use Illuminate\Support\Facades\Route;
 
 // [FR-01] Halaman publik khusus tamu: landing, masuk, dan registrasi.
-// Pengguna yang sudah login diarahkan ke halaman awal sesuai peran (lihat redirectUsersTo di bootstrap/app.php).
 Route::middleware('guest')->group(function () {
     Route::get('/', fn () => view('landing'))->name('landing');
-    //PBI-44: Login
+    // PBI-44: Login
     Route::get('login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('login', [AuthController::class, 'login'])->name('login.attempt');
 
-    // {role}: umkm | kandidat. Peran lain (termasuk admin) tidak cocok dengan route ini dan menghasilkan 404.
     // PBI-43: Registrasi
     Route::get('daftar/{role}', [AuthController::class, 'showRegister'])
         ->whereIn('role', ['umkm', 'kandidat'])
@@ -50,7 +49,7 @@ Route::middleware('guest')->group(function () {
         ->name('register.store');
 });
 
-//PBI-45: logout (POST) hanya untuk pengguna yang sudah login. Logout menghapus session dan cookie, lalu redirect ke landing.
+// PBI-45: logout (POST) hanya untuk pengguna yang sudah login.
 Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 // PBI-41: semua peran (admin, UMKM, kandidat) melihat dan mengelola notifikasi aktivitasnya sendiri.
@@ -114,7 +113,7 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->whereNumber('agreement')
         ->name('kesepakatan.pembayaran.index');
 
-    //PBI-17: kandidat memantau status lamaran yang diajukan
+    // PBI-17: kandidat memantau status lamaran yang diajukan
     Route::get('lamaran', [CandidateApplicationController::class, 'index'])->name('lamaran.index');
 
     // PBI-18: kandidat membatalkan lamaran
@@ -139,7 +138,7 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->whereNumber('agreement')
         ->name('kesepakatan.show');
 
-    // PBI-25: kandidat menanggapi kesepakatan (setujui / tolak dengan alasan)
+    // PBI-25: kandidat menanggapi kesepakatan
     Route::get('kesepakatan/{agreement}/tanggapi', [AgreementResponseController::class, 'show'])
         ->whereNumber('agreement')
         ->name('kesepakatan.tanggapi');
@@ -231,7 +230,7 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->whereNumber('agreement')
         ->name('kesepakatan.show');
 
-    // PBI-32: UMKM meninjau hasil pekerjaan (setujui / minta revisi) dan mengunduh berkas penyerahan
+    // PBI-32: UMKM meninjau hasil pekerjaan dan mengunduh berkas penyerahan
     Route::get('kesepakatan/{agreement}/tinjau', [SubmissionReviewController::class, 'index'])
         ->whereNumber('agreement')
         ->name('kesepakatan.tinjau.index');
@@ -241,6 +240,15 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
     Route::get('kesepakatan/{agreement}/penyerahan/{submission}/berkas', [SubmissionReviewController::class, 'file'])
         ->whereNumber(['agreement', 'submission'])
         ->name('kesepakatan.penyerahan.berkas');
+
+    // PBI-37: UMKM mengevaluasi kandidat setelah kesepakatan selesai
+    Route::get('evaluasi', [CandidateEvaluationController::class, 'index'])->name('evaluasi.index');
+    Route::get('kesepakatan/{agreement}/evaluasi-kandidat', [CandidateEvaluationController::class, 'create'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.evaluasi.create');
+    Route::post('kesepakatan/{agreement}/evaluasi-kandidat', [CandidateEvaluationController::class, 'store'])
+        ->whereNumber('agreement')
+        ->name('kesepakatan.evaluasi.store');
 
     // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
     Route::get('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'index'])
