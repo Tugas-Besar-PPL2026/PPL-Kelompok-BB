@@ -58,6 +58,8 @@ class ProfilWajibTest extends TestCase
             ->assertRedirect(route('umkm.proyek.index'))
             ->assertSessionHas('success');
 
+        // Relasi umkmProfile di objek $user masih menyimpan nilai null dari request pertama, jadi dimuat ulang.
+        $user->unsetRelation('umkmProfile');
         $this->actingAs($user)->get(route('umkm.proyek.index'))->assertOk();
     }
 

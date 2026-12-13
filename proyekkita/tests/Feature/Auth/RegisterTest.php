@@ -42,7 +42,7 @@ class RegisterTest extends TestCase
         $this->get(route('register', ['role' => 'umkm']))
             ->assertOk()
             ->assertSee('Daftar sebagai UMKM')
-            ->assertSee('Nama penanggung jawab')
+            ->assertSee('Nama UMKM')
             ->assertSee('Minimal 8 karakter.')
             ->assertSee('Admin memverifikasi akun UMKM sebelum Anda dapat mengajukan proyek');
     }
@@ -159,7 +159,7 @@ class RegisterTest extends TestCase
     {
         $this->post(route('register.store', ['role' => 'umkm']), [])
             ->assertSessionHasErrors([
-                'name' => 'Nama penanggung jawab wajib diisi.',
+                'name' => 'Nama UMKM wajib diisi.',
                 'email' => 'Email wajib diisi.',
                 'password' => 'Kata sandi wajib diisi.',
                 'terms' => 'Anda harus menyetujui syarat dan ketentuan penggunaan ProyekKita.',

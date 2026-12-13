@@ -26,3 +26,5 @@ yarn-error.log
 /.vscode
 /.zed
 /database/dusk.sqlite
+/proyekkita_dusk
+/hasil-test.txt
