@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,10 +11,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Portfolio extends Model
 {
-    use HasFactory;
-
-    protected $table = 'portfolios';
-
     public $timestamps = false;
 
     protected $fillable = [
@@ -29,5 +24,11 @@ class Portfolio extends Model
     public function candidateProfile(): BelongsTo
     {
         return $this->belongsTo(CandidateProfile::class);
+    }
+
+    /** [PBI-05] Nama berkas portofolio, atau null kalau tanpa berkas. */
+    public function fileName(): ?string
+    {
+        return filled($this->file_path) ? basename($this->file_path) : null;
     }
 }

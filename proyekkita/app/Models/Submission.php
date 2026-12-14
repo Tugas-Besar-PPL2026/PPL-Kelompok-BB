@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\SubmissionStatus;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,10 +13,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Submission extends Model
 {
-    use HasFactory;
-
-    protected $table = 'submissions';
-
     public $timestamps = false;
 
     protected $fillable = [
@@ -51,5 +46,19 @@ class Submission extends Model
     public function revisionRequests(): HasMany
     {
         return $this->hasMany(RevisionRequest::class);
+    }
+
+    /** [PBI-31] Nama berkas hasil pekerjaan, atau null kalau versi ini tanpa berkas. */
+    public function fileName(): ?string
+    {
+        return filled($this->file_path) ? basename((string) $this->file_path) : null;
+    }
+
+    /** [PBI-32 / PBI-33] Catatan UMKM: catatan revisi terbaru, atau catatan persetujuan. Null kalau kosong. */
+    public function note(): ?string
+    {
+        $note = $this->revisionRequests->first()?->note ?? $this->review_note;
+
+        return filled($note) ? $note : null;
     }
 }

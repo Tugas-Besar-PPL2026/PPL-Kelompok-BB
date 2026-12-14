@@ -8,12 +8,13 @@ use App\Enums\SubmissionStatus;
 use App\Models\Agreement;
 use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\PaymentTerm;
 use App\Models\Submission;
 use App\Models\User;
-use App\Support\AgreementPresenter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use App\Support\AgreementHeader;
 
 /**
  * [PBI-35 / FR-16] Kandidat melihat dan mengonfirmasi penerimaan pembayaran.
@@ -37,22 +38,7 @@ class PaymentConfirmationService
 
             return $agreement->application->project->paymentTerms
                 ->sortByDesc('term_number')
-                ->map(function ($term) use ($agreement, $payments) {
-                    $payment = $payments->get($term->id);
-                    $status = $payment?->status ?? PaymentStatus::Pending;
-
-                    if ($status === PaymentStatus::Pending && $agreement->status === AgreementStatus::Cancelled) {
-                        $status = PaymentStatus::Cancelled;
-                    }
-
-                    return [
-                        'agreement' => $agreement,
-                        'term' => $term,
-                        'payment' => $payment,
-                        'status' => $status,
-                        'amount' => (float) ($payment?->amount ?? $term->amount),
-                    ];
-                });
+                ->map(fn (PaymentTerm $term) => $term->rowFor($agreement, $payments->get($term->id)));
         })->values();
     }
 
@@ -71,30 +57,10 @@ class PaymentConfirmationService
     public function confirm(Payment $payment): Agreement
     {
         return DB::transaction(function () use ($payment) {
-            // Kunci kesepakatan dulu agar konfirmasi bersamaan tidak saling terlewat.
-            $agreement = Agreement::query()->whereKey($payment->agreement_id)->lockForUpdate()->firstOrFail();
-            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
-
-            if ($locked->status !== PaymentStatus::Paid) {
-                throw new InvalidArgumentException('Pembayaran ini tidak sedang menunggu konfirmasi.');
-            }
+            [$agreement, $locked] = $this->lockAwaitingPayment($payment);
 
             $locked->update(['status' => PaymentStatus::Confirmed]);
-
-            $agreement->load(['application.project.umkmProfile', 'application.candidateProfile']);
-
-            Notification::create([
-                'user_id' => $agreement->application->project->umkmProfile->user_id,
-                'type' => 'payment_confirmed',
-                'message' => sprintf(
-                    '%s mengonfirmasi penerimaan pembayaran Termin %d sebesar %s.',
-                    $agreement->application->candidateProfile?->full_name ?? 'Kandidat',
-                    $locked->paymentTerm->term_number,
-                    AgreementPresenter::rupiah($locked->amount)
-                ),
-                'related_type' => 'agreement',
-                'related_id' => $agreement->id,
-            ]);
+            $this->notifyUmkm($agreement, 'payment_confirmed', 'mengonfirmasi penerimaan pembayaran '.$locked->termLabel());
 
             $this->completeIfFulfilled($agreement);
 
@@ -110,35 +76,44 @@ class PaymentConfirmationService
     public function report(Payment $payment, string $note): Agreement
     {
         return DB::transaction(function () use ($payment, $note) {
-            $agreement = Agreement::query()->whereKey($payment->agreement_id)->lockForUpdate()->firstOrFail();
-            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            [$agreement, $locked] = $this->lockAwaitingPayment($payment);
 
-            if ($locked->status !== PaymentStatus::Paid) {
-                throw new InvalidArgumentException('Pembayaran ini tidak sedang menunggu konfirmasi.');
-            }
-
-            $locked->update([
-                'status' => PaymentStatus::Reported,
-                'candidate_note' => $note,
-            ]);
-
-            $agreement->load(['application.project.umkmProfile', 'application.candidateProfile']);
-
-            Notification::create([
-                'user_id' => $agreement->application->project->umkmProfile->user_id,
-                'type' => 'payment_reported',
-                'message' => sprintf(
-                    '%s melaporkan pembayaran Termin %d sebesar %s belum diterima.',
-                    $agreement->application->candidateProfile?->full_name ?? 'Kandidat',
-                    $locked->paymentTerm->term_number,
-                    AgreementPresenter::rupiah($locked->amount)
-                ),
-                'related_type' => 'agreement',
-                'related_id' => $agreement->id,
-            ]);
+            $locked->update(['status' => PaymentStatus::Reported, 'candidate_note' => $note]);
+            $this->notifyUmkm($agreement, 'payment_reported', 'melaporkan pembayaran '.$locked->termLabel().' belum diterima');
 
             return $agreement;
         });
+    }
+
+    /**
+     * Mengunci kesepakatan dan pembayaran agar konfirmasi atau laporan bersamaan tidak saling terlewat.
+     *
+     * @return array{0: Agreement, 1: Payment}
+     *
+     * @throws InvalidArgumentException bila pembayaran tidak sedang menunggu konfirmasi
+     */
+    private function lockAwaitingPayment(Payment $payment): array
+    {
+        $agreement = Agreement::query()->whereKey($payment->agreement_id)->lockForUpdate()->firstOrFail();
+        $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+        if ($locked->status !== PaymentStatus::Paid) {
+            throw new InvalidArgumentException('Pembayaran ini tidak sedang menunggu konfirmasi.');
+        }
+
+        return [$agreement, $locked];
+    }
+
+    /** Notifikasi ke UMKM pemilik proyek: "{nama kandidat} {aksi}." */
+    private function notifyUmkm(Agreement $agreement, string $type, string $aksi): void
+    {
+        Notification::create([
+            'user_id' => AgreementHeader::party($agreement, true)['user_id'],
+            'type' => $type,
+            'message' => AgreementHeader::party($agreement, false)['name'].' '.$aksi.'.',
+            'related_type' => 'agreement',
+            'related_id' => $agreement->id,
+        ]);
     }
 
     /** Menandai kesepakatan Selesai bila syaratnya lengkap. Aman dipanggil berulang. */

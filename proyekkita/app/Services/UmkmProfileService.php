@@ -27,21 +27,7 @@ class UmkmProfileService
         ]);
 
         $profile->fill($data);
-        $reset = false;
-
-        if ($profile->exists) {
-            $status = $profile->verification_status;
-            $verifiedAndAffected = $status === VerificationStatus::Verified
-                && $profile->isDirty(UmkmProfile::VERIFICATION_FIELDS);
-            $rejectedAndEdited = $status === VerificationStatus::Rejected && $profile->isDirty();
-
-            if ($verifiedAndAffected || $rejectedAndEdited) {
-                $profile->verification_status = VerificationStatus::Pending;
-                $profile->verified_at = null;
-                $profile->rejection_reason = null;
-                $reset = true;
-            }
-        }
+        $reset = $profile->exists && $profile->resetVerificationIfNeeded();
 
         $profile->save();
 

@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Support\AgreementPresenter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,10 +13,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Payment extends Model
 {
-    use HasFactory;
-
-    protected $table = 'payments';
-
     public $timestamps = false;
 
     protected $fillable = [
@@ -47,5 +43,17 @@ class Payment extends Model
     public function paymentTerm(): BelongsTo
     {
         return $this->belongsTo(PaymentTerm::class);
+    }
+
+    /** [PBI-34] Termin yang sudah dibayar atau sudah dikonfirmasi tidak boleh dicatat ulang. */
+    public function isSettled(): bool
+    {
+        return in_array($this->status, [PaymentStatus::Paid, PaymentStatus::Confirmed], true);
+    }
+
+    /** [PBI-35 / PBI-36] Contoh: "Termin 2 sebesar Rp1.250.000", dipakai di pesan notifikasi. */
+    public function termLabel(): string
+    {
+        return sprintf('Termin %d sebesar %s', $this->paymentTerm->term_number, AgreementPresenter::rupiah($this->amount));
     }
 }
