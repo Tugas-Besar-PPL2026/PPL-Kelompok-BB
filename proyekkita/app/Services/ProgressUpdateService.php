@@ -6,7 +6,8 @@ use App\Enums\AgreementStatus;
 use App\Exceptions\ProgressUpdateNotAllowedException;
 use App\Models\Agreement;
 use App\Models\ProgressUpdate;
-use Carbon\CarbonInterface;
+use App\Support\AgreementHeader;
+use App\Support\SelectionPresenter;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -24,8 +25,6 @@ use Throwable;
  */
 class ProgressUpdateService
 {
-    public const TIMEZONE = 'Asia/Jakarta';
-
     public const MSG_FAILED = 'Laporan progres gagal disimpan. Silakan coba lagi.';
 
     /** [PBI-30 / BR-30-07, BR-30-12] Riwayat Progres dipaginasi, terpisah dari paginator daftar kesepakatan. */
@@ -123,20 +122,16 @@ class ProgressUpdateService
 
         $latest = $this->latest($agreement);
         $historyPaginator = $this->historyPaginated($agreement);
-        $project = $agreement->application?->project;
         $deadline = $agreement->deadline;
 
-        return [
+        return AgreementHeader::parties($agreement) + [
             'agreement' => $agreement,
-            'project' => $project,
             'code' => 'Kesepakatan #'.$agreement->id,
-            'umkmName' => $project?->umkmProfile?->business_name ?? '-',
-            'candidateName' => $agreement->application?->candidateProfile?->full_name ?? '-',
-            'deadline' => $deadline ? $this->date($deadline) : null,
+            'deadline' => $deadline ? SelectionPresenter::date($deadline) : null,
             'deadlinePassed' => $deadline !== null && $deadline->copy()->startOfDay()->lt(today()),
             'percentage' => $latest?->percentage ?? 0,
             'hasHistory' => $latest !== null,
-            'lastReportedAt' => $latest?->created_at ? $this->dateTime($latest->created_at) : null,
+            'lastReportedAt' => $latest?->created_at ? AgreementHeader::wib($latest->created_at) : null,
             'blockReason' => $this->agreementBlockReason($agreement),
             'historyPaginator' => $historyPaginator,
             'history' => $historyPaginator->getCollection()->map(fn (ProgressUpdate $update) => $this->present($update))->all(),
@@ -149,18 +144,7 @@ class ProgressUpdateService
         return [
             'percentage' => $update->percentage,
             'note' => $update->note,
-            'reportedAt' => $update->created_at ? $this->dateTime($update->created_at) : null,
+            'reportedAt' => $update->created_at ? AgreementHeader::wib($update->created_at) : null,
         ];
-    }
-
-    /** "25 Nov 2026, 21.05 WIB" (data disimpan UTC, ditampilkan WIB). */
-    public function dateTime(CarbonInterface $value): string
-    {
-        return $value->copy()->timezone(self::TIMEZONE)->locale('id')->translatedFormat('j M Y, H.i').' WIB';
-    }
-
-    public function date(CarbonInterface $value): string
-    {
-        return $value->copy()->locale('id')->translatedFormat('j M Y');
     }
 }

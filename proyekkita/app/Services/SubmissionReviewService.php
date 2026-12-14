@@ -8,6 +8,8 @@ use App\Exceptions\SubmissionReviewNotAllowedException;
 use App\Models\Agreement;
 use App\Models\RevisionRequest;
 use App\Models\Submission;
+use App\Support\AgreementHeader;
+use App\Support\SubmissionPresenter;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -41,7 +43,8 @@ class SubmissionReviewService
 
     public function __construct(
         private SubmissionService $submissions,
-        private PaymentConfirmationService $payments
+        private PaymentConfirmationService $payments,
+        private SubmissionPresenter $presenter,
     ) {}
 
     /**
@@ -137,15 +140,17 @@ class SubmissionReviewService
         $blocker = $this->blockReason($agreement, $latest);
         $fileRoute = 'umkm.kesepakatan.penyerahan.berkas';
 
+        $parties = AgreementHeader::parties($agreement);
+
         return [
             'agreement' => $agreement,
-            'project' => $agreement->application?->project,
+            'project' => $parties['project'],
             'code' => 'Kesepakatan #'.$agreement->id,
-            'candidateName' => $agreement->application?->candidateProfile?->full_name ?? '-',
-            'stages' => $this->submissions->stages($agreement, $latest),
-            'latest' => $latest ? $this->submissions->present($agreement, $latest, $fileRoute) : null,
+            'candidateName' => $parties['candidateName'],
+            'stages' => $this->presenter->stages($agreement, $latest),
+            'latest' => $latest ? $this->presenter->present($agreement, $latest, $fileRoute) : null,
             'latestModel' => $latest,
-            'history' => $history->map(fn (Submission $s) => $this->submissions->present($agreement, $s, $fileRoute))->all(),
+            'history' => $history->map(fn (Submission $s) => $this->presenter->present($agreement, $s, $fileRoute))->all(),
             'revision' => [
                 'used' => $used,
                 'limit' => $limit,

@@ -4,8 +4,8 @@ namespace App\Http\Requests;
 
 use App\Enums\ApplicationStatus;
 use App\Enums\ProjectStatus;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
@@ -16,6 +16,9 @@ use Illuminate\Validation\Validator;
  */
 class PublishedProjectRequest extends ProjectRequest
 {
+    /** Kolom yang dikunci setelah proyek dipublikasikan, jadi tidak ikut divalidasi. */
+    private const LOCKED_FIELDS = ['total_compensation', 'payment_method', 'terms', 'terms.*.amount', 'terms.*.condition'];
+
     public function authorize(): bool
     {
         $project = $this->route('project');
@@ -36,17 +39,11 @@ class PublishedProjectRequest extends ProjectRequest
             $deadline[] = 'after:today';
         }
 
-        return [
-            'title' => ['required', 'string', 'max:150'],
-            'category_id' => ['required', Rule::exists('categories', 'id')->where('is_active', true)],
-            'skills' => ['required', 'array', 'min:1'],
-            'skills.*' => ['integer', Rule::exists('skills', 'id')->where('is_active', true)],
-            'description' => ['required', 'string'],
-            'expected_output' => ['required', 'string'],
-            'application_deadline' => $deadline,
-            'target_completion_date' => ['required', 'date', 'after:application_deadline'],
-            'quota' => ['required', 'integer', 'min:1', 'max:1000'],
-        ];
+        // Aturan kolom lain diambil dari ProjectRequest, tanpa kompensasi dan termin yang dikunci.
+        return array_merge(
+            Arr::except(parent::rules(), self::LOCKED_FIELDS),
+            ['application_deadline' => $deadline]
+        );
     }
 
     /** Kuota tidak boleh lebih kecil dari jumlah lamaran yang sudah diterima. */

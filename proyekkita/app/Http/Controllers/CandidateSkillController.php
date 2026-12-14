@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesCandidateProfile;
 use App\Http\Requests\CandidateSkillRequest;
 use App\Models\CandidateProfile;
 use App\Models\Skill;
@@ -11,32 +12,13 @@ use Illuminate\Support\Facades\Gate;
 
 class CandidateSkillController extends Controller
 {
+    use HandlesCandidateProfile;
+
     public function __construct(private CandidateSkillService $candidateSkills) {}
 
     public function edit(Request $request)
     {
-        abort_unless($request->user()?->isKandidat(), 403);
-
-        $profile = $request->user()->candidateProfile?->load([
-            'skills' => fn ($q) => $q->orderBy('skills.id'),
-            'experiences' => fn ($q) => $q->orderBy('experiences.id'),
-            'portfolios' => fn ($q) => $q->orderBy('portfolios.id'),
-        ]);
-
-        $experiences = $profile?->experiences ?? collect();
-        $editingExp = $request->filled('ubah_pengalaman')
-            ? $experiences->firstWhere('id', (int) $request->query('ubah_pengalaman'))
-            : null;
-
-        return view('kandidat.profil.edit', [
-            'profile' => $profile,
-            'skills' => Skill::active()->orderBy('id')->get(),
-            'selectedSkills' => $profile?->skills ?? collect(),
-            'experiences' => $experiences,
-            'editingExp' => $editingExp,
-            'portfolios' => $profile?->portfolios ?? collect(),
-            'searchQuery' => (string) $request->query('q', ''),
-        ]);
+        return $this->profileEditPage($request);
     }
 
     public function store(CandidateSkillRequest $request)
@@ -76,13 +58,6 @@ class CandidateSkillController extends Controller
         return $this->respond($request, $profile, 'Keterampilan berhasil dihapus.');
     }
 
-    private function resolveProfile(Request $request): CandidateProfile
-    {
-        $profile = $request->user()?->candidateProfile;
-        abort_if(! $profile, 403, 'Lengkapi data diri terlebih dahulu.');
-
-        return $profile;
-    }
 
     private function respond(Request $request, CandidateProfile $profile, string $message)
     {

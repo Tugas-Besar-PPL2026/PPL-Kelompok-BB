@@ -51,6 +51,12 @@ abstract class DuskTestCase extends BaseTestCase
 
     public function browse(Closure $callback)
     {
+        // Test dengan lebih dari satu jendela (misalnya function (Browser $first, Browser $second)) dijalankan apa adanya,
+        // karena Dusk menentukan jumlah jendela dari jumlah parameter callback.
+        if ((new \ReflectionFunction($callback))->getNumberOfParameters() > 1) {
+            return parent::browse($callback);
+        }
+
         $pauseMs = max(0, $this->duskStepPauseMs);
 
         return parent::browse(function ($browser) use ($callback, $pauseMs) {

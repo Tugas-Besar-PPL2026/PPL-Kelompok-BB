@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AgreementStatus;
 use App\Models\Agreement;
 use App\Models\User;
+use App\Support\AgreementHeader;
 use App\Support\AgreementPresenter;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -123,23 +124,20 @@ class AgreementListService
             'pendingCancellation.requester',
         ]);
 
-        $project = $agreement->application->project;
+        $models = AgreementHeader::models($agreement);
         $showsUsage = in_array($agreement->status, [AgreementStatus::Active, AgreementStatus::Completed], true);
 
-        return [
+        return $models + [
             'agreement' => $agreement,
-            'project' => $project,
-            'candidate' => $agreement->application->candidateProfile,
-            'umkm' => $project->umkmProfile,
             'code' => AgreementPresenter::code($agreement),
             'deadline' => AgreementPresenter::deadline($agreement->deadline),
             'stages' => AgreementPresenter::stages($agreement),
-            'terms' => AgreementPresenter::terms($project),
+            'terms' => AgreementPresenter::terms($models['project']),
             'deliverables' => AgreementPresenter::deliverables($agreement->deliverables),
             // Revisi terpakai dibaca dari PBI-32 (revision_requests) hanya untuk ditampilkan.
             'revisionsUsed' => $showsUsage ? $agreement->revisionRequests()->count() : null,
             // [PBI-27/28] pembatalan (dipakai kesepakatan/_pembatalan.blade.php)
-            'latestProgress' => $agreement->progressUpdates->first()?->percentage,
+            'latestProgress' => AgreementPresenter::latestProgress($agreement),
             'pendingCancellation' => $agreement->pendingCancellation,
             'cancellations' => $agreement->cancellations,
         ];

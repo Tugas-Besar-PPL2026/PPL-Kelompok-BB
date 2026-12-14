@@ -2,8 +2,7 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\HasActiveFlag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
@@ -13,9 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class Skill extends Model
 {
-    use HasFactory;
-
-    protected $table = 'skills';
+    use HasActiveFlag;
 
     public $timestamps = false;
 
@@ -23,13 +20,6 @@ class Skill extends Model
         'name',
         'is_active',
     ];
-
-    protected function casts(): array
-    {
-        return [
-            'is_active' => 'boolean',
-        ];
-    }
 
     public function projects(): BelongsToMany
     {
@@ -39,11 +29,5 @@ class Skill extends Model
     public function candidateProfiles(): BelongsToMany
     {
         return $this->belongsToMany(CandidateProfile::class, 'candidate_skill');
-    }
-
-    /** Data master nonaktif tidak dapat dipilih untuk data baru. */
-    public function scopeActive(Builder $query): Builder
-    {
-        return $query->where('is_active', true);
     }
 }

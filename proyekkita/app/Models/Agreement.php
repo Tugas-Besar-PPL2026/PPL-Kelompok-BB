@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\AgreementStatus;
 use App\Enums\CancellationStatus;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,10 +17,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class Agreement extends Model
 {
-    use HasFactory;
-
-    protected $table = 'agreements';
-
     public $timestamps = false;
 
     protected $fillable = [

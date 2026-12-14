@@ -13,7 +13,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use App\Enums\ApplicationStatus;
 use Illuminate\Database\Eloquent\Collection;
-
+use Illuminate\Support\Collection as SupportCollection;
 
 class ProjectService
 {
@@ -37,13 +37,13 @@ class ProjectService
         });
     }
 
-        /** [PBI-22] Kolom yang boleh diubah setelah proyek dipublikasikan. Kompensasi dan termin dikunci. */
+    /** [PBI-22] Kolom yang boleh diubah setelah proyek dipublikasikan. Kompensasi dan termin dikunci. */
     public const PUBLISHED_FIELDS = [
         'title', 'category_id', 'description', 'expected_output',
         'application_deadline', 'target_completion_date', 'quota',
     ];
 
-        /** [PBI-42] Kolom material dan namanya di pesan notifikasi, sesuai urutan di pesan. */
+    /** [PBI-42] Kolom material dan namanya di pesan notifikasi, sesuai urutan di pesan. */
     public const MATERIAL_FIELDS = [
         'description' => 'deskripsi pekerjaan',
         'expected_output' => 'hasil yang diharapkan',
@@ -86,7 +86,14 @@ class ProjectService
             $project->save();
             $project->skills()->sync($newSkills);
 
-            return $materialLabels ? $this->notifyMaterialChange($project, $materialLabels) : 0;
+            if (! $materialLabels) {
+                return 0;
+            }
+
+            return $this->notifyApplicants($project, self::ACTIVE_APPLICATION_STATUSES, [
+                'type' => 'perubahan_proyek',
+                'message' => $this->materialChangeMessage($project, $materialLabels),
+            ]);
         });
     }
 
@@ -113,21 +120,31 @@ class ProjectService
         );
     }
 
-    /** [PBI-42] Satu notifikasi untuk setiap pelamar aktif. Mengembalikan jumlah pelamar yang diberi tahu. */
-    private function notifyMaterialChange(Project $project, array $materialLabels): int
+    /** [PBI-23 / PBI-42] Satu notifikasi untuk setiap kandidat (unik) yang lamarannya berstatus tertentu. */
+    private function notifyApplicants(Project $project, array $statuses, array $isi): int
     {
-        $message = $this->materialChangeMessage($project, $materialLabels);
-
-        $userIds = $this->activeApplications($project)
+        $userIds = $project->applications()
+            ->whereIn('status', array_map(fn (ApplicationStatus $status) => $status->value, $statuses))
+            ->with('candidateProfile:id,user_id')
+            ->get()
             ->pluck('candidateProfile.user_id')
             ->filter()
             ->unique();
 
+        return $this->notifyUsers($userIds, $project, $isi);
+    }
+
+    /**
+     * [PBI-11 / PBI-23 / PBI-42] Satu notifikasi tentang proyek untuk setiap akun.
+     * $isi berisi 'type' dan 'message'. Mengembalikan jumlah akun yang diberi tahu.
+     */
+    private function notifyUsers(SupportCollection $userIds, Project $project, array $isi): int
+    {
         foreach ($userIds as $userId) {
             Notification::create([
                 'user_id' => $userId,
-                'type' => 'perubahan_proyek',
-                'message' => $message,
+                'type' => $isi['type'],
+                'message' => $isi['message'],
                 'related_type' => Project::class,
                 'related_id' => $project->id,
                 'is_read' => false,
@@ -137,7 +154,7 @@ class ProjectService
         return $userIds->count();
     }
 
-        /** [PBI-23] Pilihan alasan penutupan proyek (mockup 4.5.21). */
+    /** [PBI-23] Pilihan alasan penutupan proyek (mockup 4.5.21). */
     public const CLOSE_REASONS = [
         'Kuota kandidat sudah terpenuhi',
         'Kebutuhan proyek sudah terpenuhi',
@@ -169,28 +186,13 @@ class ProjectService
             );
 
             // BR-07: hanya pelamar Menunggu Keputusan dan Terpilih Sementara, masing-masing satu notifikasi.
-            $userIds = $project->applications()
-                ->whereIn('status', [ApplicationStatus::Pending->value, ApplicationStatus::Shortlisted->value])
-                ->with('candidateProfile:id,user_id')
-                ->get()
-                ->pluck('candidateProfile.user_id')
-                ->filter()
-                ->unique();
-
-            foreach ($userIds as $userId) {
-                Notification::create([
-                    'user_id' => $userId,
-                    'type' => 'proyek',
-                    'message' => $message,
-                    'related_type' => Project::class,
-                    'related_id' => $project->id,
-                    'is_read' => false,
-                ]);
-            }
-
-            return $userIds->count();
+            return $this->notifyApplicants($project, [ApplicationStatus::Pending, ApplicationStatus::Shortlisted], [
+                'type' => 'proyek',
+                'message' => $message,
+            ]);
         });
     }
+
     /**
      * Mengganti seluruh termin proyek dengan termin dari form, bernomor urut mulai 1.
      */
@@ -217,54 +219,54 @@ class ProjectService
     {
         $project->loadMissing('umkmProfile', 'skills', 'paymentTerms');
 
-        $umkm = $project->umkmProfile;
         $deadline = $project->application_deadline;
         $target = $project->target_completion_date;
-        $termTotal = (float) $project->paymentTerms->sum('amount');
-        $date = fn ($value) => $value ? $value->locale('id')->translatedFormat('d M Y') : '-';
-
-        $requiredFields = [
-            filled($project->title),
-            filled($project->category_id),
-            $project->skills->isNotEmpty(),
-            filled($project->description),
-            filled($project->expected_output),
-            filled($deadline),
-            filled($target),
-            $project->quota > 0,
-            $project->total_compensation > 0,
-        ];
-        $filledCount = count(array_filter($requiredFields));
+        [$filled, $total] = $project->requiredFieldsFilled();
 
         return [
-            'verified' => [
-                'label' => 'Akun UMKM sudah terverifikasi',
-                'ok' => $umkm->isVerified(),
-                'note' => $umkm->isVerified()
-                    ? ($umkm->verified_at ? 'Terverifikasi sejak ' . $date($umkm->verified_at) : 'Terverifikasi')
-                    : 'Menunggu verifikasi admin',
-            ],
-            'complete' => [
-                'label' => 'Semua kolom wajib terisi',
-                'ok' => $filledCount === count($requiredFields),
-                'note' => $filledCount . ' dari ' . count($requiredFields) . ' kolom',
-            ],
+            'verified' => $this->verificationCheck($project->umkmProfile),
+            'complete' => ['label' => 'Semua kolom wajib terisi', 'ok' => $filled === $total, 'note' => "{$filled} dari {$total} kolom"],
             'deadline' => [
                 'label' => 'Tenggat lamaran setelah hari ini',
                 'ok' => $deadline !== null && $deadline->isAfter(today()),
-                'note' => $date($deadline),
+                'note' => $this->tanggal($deadline),
             ],
             'target' => [
                 'label' => 'Target penyelesaian setelah tenggat lamaran',
                 'ok' => $deadline !== null && $target !== null && $target->isAfter($deadline),
-                'note' => $date($target),
+                'note' => $this->tanggal($target),
             ],
-            'terms' => [
-                'label' => 'Total termin sama dengan total kompensasi',
-                'ok' => $project->paymentTerms->isNotEmpty() && round($termTotal, 2) === round((float) $project->total_compensation, 2),
-                'note' => 'Rp' . number_format($termTotal, 0, ',', '.'),
-            ],
+            'terms' => $this->termsCheck($project),
         ];
+    }
+
+    /** [PBI-11] Syarat akun UMKM sudah terverifikasi. */
+    private function verificationCheck(UmkmProfile $umkm): array
+    {
+        $note = 'Menunggu verifikasi admin';
+        if ($umkm->isVerified()) {
+            $note = $umkm->verified_at ? 'Terverifikasi sejak ' . $this->tanggal($umkm->verified_at) : 'Terverifikasi';
+        }
+
+        return ['label' => 'Akun UMKM sudah terverifikasi', 'ok' => $umkm->isVerified(), 'note' => $note];
+    }
+
+    /** [PBI-11] Syarat total termin sama dengan total kompensasi. */
+    private function termsCheck(Project $project): array
+    {
+        $termTotal = (float) $project->paymentTerms->sum('amount');
+
+        return [
+            'label' => 'Total termin sama dengan total kompensasi',
+            'ok' => $project->paymentTerms->isNotEmpty() && round($termTotal, 2) === round((float) $project->total_compensation, 2),
+            'note' => 'Rp' . number_format($termTotal, 0, ',', '.'),
+        ];
+    }
+
+    /** Tanggal format Indonesia (contoh: 13 Des 2026), atau '-' kalau kosong. */
+    private function tanggal($value): string
+    {
+        return $value ? $value->locale('id')->translatedFormat('d M Y') : '-';
     }
 
     /**
@@ -286,25 +288,26 @@ class ProjectService
             ]);
         }
 
-        DB::transaction(function () use ($project) {
-            // Status hanya diubah jika masih draf atau perlu perbaikan, sehingga double click tidak mengirim notifikasi dua kali.
-            $updated = Project::whereKey($project->id)
-                ->whereIn('status', array_map(fn (ProjectStatus $status) => $status->value, self::EDITABLE))
-                ->update(['status' => ProjectStatus::PendingReview->value]);
+        DB::transaction(fn () => $this->markPendingReview($project));
+    }
 
-            if ($updated === 0) {
-                throw ValidationException::withMessages(['ajukan' => 'Proyek ini sudah diajukan atau sudah diproses admin.']);
-            }
+    /** [PBI-11] Mengubah status jadi Menunggu Moderasi lalu memberi tahu setiap admin. */
+    private function markPendingReview(Project $project): void
+    {
+        // Status hanya diubah jika masih draf atau perlu perbaikan, sehingga double click tidak mengirim notifikasi dua kali.
+        $updated = Project::whereKey($project->id)
+            ->whereIn('status', array_map(fn (ProjectStatus $status) => $status->value, self::EDITABLE))
+            ->update(['status' => ProjectStatus::PendingReview->value]);
 
-            $project->status = ProjectStatus::PendingReview;
+        if ($updated === 0) {
+            throw ValidationException::withMessages(['ajukan' => 'Proyek ini sudah diajukan atau sudah diproses admin.']);
+        }
 
-            User::where('role', UserRole::Admin->value)->pluck('id')->each(fn (int $adminId) => Notification::create([
-                'user_id' => $adminId,
-                'type' => 'proyek',
-                'message' => "Proyek baru menunggu moderasi: {$project->title}",
-                'related_type' => Project::class,
-                'related_id' => $project->id,
-            ]));
-        });
+        $project->status = ProjectStatus::PendingReview;
+
+        $this->notifyUsers(User::where('role', UserRole::Admin->value)->pluck('id'), $project, [
+            'type' => 'proyek',
+            'message' => "Proyek baru menunggu moderasi: {$project->title}",
+        ]);
     }
 }
