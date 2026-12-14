@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\PaymentStatus;
 use App\Models\Agreement;
 use App\Models\Payment;
 use App\Models\PaymentTerm;
@@ -13,6 +12,11 @@ use InvalidArgumentException;
 
 class PaymentRecordingService
 {
+    /**
+     * [PBI-34] UMKM mencatat pembayaran satu termin beserta bukti transfer. Status pembayaran menjadi Dibayar.
+     *
+     * @throws InvalidArgumentException bila kesepakatan tidak aktif, termin bukan milik proyeknya, atau termin sudah dibayar
+     */
     public function recordTermPayment(
         Agreement $agreement,
         PaymentTerm $paymentTerm,
@@ -23,8 +27,7 @@ class PaymentRecordingService
             throw new InvalidArgumentException('Pembayaran termin hanya dapat dicatat pada kesepakatan yang berstatus aktif.');
         }
 
-        $projectId = $agreement->application?->project_id;
-        if (! $projectId || (int) $paymentTerm->project_id !== (int) $projectId) {
+        if (! $paymentTerm->isPartOf($agreement)) {
             throw new InvalidArgumentException('Termin yang dipilih tidak termasuk dalam proyek kesepakatan ini.');
         }
 
@@ -35,35 +38,36 @@ class PaymentRecordingService
                 ->lockForUpdate()
                 ->first();
 
-            if ($existing && in_array($existing->status, [PaymentStatus::Paid, PaymentStatus::Confirmed], true)) {
+            if ($existing?->isSettled()) {
                 throw new InvalidArgumentException('Termin ini sudah tercatat dibayar atau sudah dikonfirmasi.');
             }
 
-            $proofPath = $existing?->proof_file;
-            if ($proofFile instanceof UploadedFile) {
-                if ($proofPath && Storage::disk('public')->exists($proofPath)) {
-                    Storage::disk('public')->delete($proofPath);
-                }
-                $proofPath = $proofFile->store("bukti-pembayaran/agreement-{$agreement->id}", 'public');
-            }
-
-            $payload = [
-                'agreement_id' => $agreement->id,
-                'payment_term_id' => $paymentTerm->id,
-                'amount' => $paymentTerm->amount,
-                'status' => PaymentStatus::Paid,
-                'paid_at' => $data['paid_at'],
-                'reference_number' => $data['reference_number'] ?? null,
-                'proof_file' => $proofPath,
-                'candidate_note' => null,
-            ];
+            $payload = $paymentTerm->paidPayload($agreement, $data)
+                + ['proof_file' => $this->storeProof($agreement, $existing, $proofFile)];
 
             if ($existing) {
                 $existing->update($payload);
+
                 return $existing->fresh();
             }
 
             return Payment::query()->create($payload);
         });
+    }
+
+    /** Menyimpan bukti transfer baru (bukti lama dihapus), atau mempertahankan bukti lama kalau tidak ada unggahan. */
+    private function storeProof(Agreement $agreement, ?Payment $existing, ?UploadedFile $proofFile): ?string
+    {
+        $proofPath = $existing?->proof_file;
+
+        if (! $proofFile instanceof UploadedFile) {
+            return $proofPath;
+        }
+
+        if ($proofPath && Storage::disk('public')->exists($proofPath)) {
+            Storage::disk('public')->delete($proofPath);
+        }
+
+        return $proofFile->store("bukti-pembayaran/agreement-{$agreement->id}", 'public');
     }
 }

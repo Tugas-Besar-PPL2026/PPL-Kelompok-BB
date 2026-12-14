@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\CancellationStatus;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,10 +12,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class AgreementCancellation extends Model
 {
-    use HasFactory;
-
-    protected $table = 'agreement_cancellations';
-
     public const UPDATED_AT = null;
 
     protected $fillable = [
@@ -57,5 +52,14 @@ class AgreementCancellation extends Model
     public function isRequestedBy(User $user): bool
     {
         return (int) $this->requested_by === (int) $user->id;
+    }
+
+    /** [PBI-28] Mencatat tanggapan pihak lain: status Disetujui/Ditolak, catatan, dan waktunya. */
+    public function respond(CancellationStatus $status, ?string $note): void
+    {
+        $this->status = $status;
+        $this->response_note = $note;
+        $this->responded_at = now();
+        $this->save();
     }
 }

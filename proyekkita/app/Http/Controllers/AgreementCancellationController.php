@@ -10,6 +10,7 @@ use App\Http\Requests\CancellationResponseRequest;
 use App\Models\Agreement;
 use App\Models\AgreementCancellation;
 use App\Services\AgreementCancellationService;
+use App\Support\AgreementHeader;
 use App\Support\AgreementPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,20 +71,18 @@ class AgreementCancellationController extends Controller
 
         $canRespond = $cancellation->status === CancellationStatus::Pending
             && $this->cancellations->canRespond($request->user(), $agreement);
-        $project = $agreement->application->project;
+        $models = AgreementHeader::models($agreement);
+        $requester = $cancellation->requester;
 
-        return view('kesepakatan.pembatalan', [
+        return view('kesepakatan.pembatalan', $models + [
             'role' => $this->role($request),
             'canRespond' => $canRespond,
             'agreement' => $agreement,
             'cancellation' => $cancellation,
-            'project' => $project,
-            'candidate' => $agreement->application->candidateProfile,
-            'umkm' => $project->umkmProfile,
-            'requesterName' => $this->cancellations->partyName($agreement, $cancellation->requester),
-            'requesterIsUmkm' => $cancellation->requester->isUmkm(),
+            'requesterName' => $this->cancellations->partyName($agreement, $requester),
+            'requesterIsUmkm' => $requester->isUmkm(),
             'code' => AgreementPresenter::code($agreement),
-            'terms' => AgreementPresenter::terms($project),
+            'terms' => AgreementPresenter::terms($models['project']),
             'payments' => $agreement->payments,
             'deadline' => AgreementPresenter::deadline($agreement->deadline),
             'progress' => AgreementPresenter::latestProgress($agreement),

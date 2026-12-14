@@ -10,7 +10,6 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 /**
  * [PBI-17 / FR-10] Memantau status dan riwayat lamaran milik kandidat.
@@ -119,19 +118,20 @@ class CandidateApplicationService
         $timeline = $this->timeline($histories);
 
         $isActive = in_array($application->status, [ApplicationStatus::Pending, ApplicationStatus::Shortlisted], true);
-        $cancelled = $histories->first(fn (ApplicationStatusHistory $h) => $h->status === ApplicationStatus::Cancelled);
         $note = trim((string) $application->selection_note);
+
+        $project = $application->project;
 
         return [
             'application' => $application,
-            'project' => $application->project,
-            'umkm' => $application->project?->umkmProfile?->business_name,
+            'project' => $project,
+            'umkm' => $project?->umkmProfile?->displayName(),
             'appliedAt' => $this->format($application->created_at, 'j M Y'),
             'note' => $note !== '' ? $note : null,
             'timeline' => $timeline,
             // Terbuka otomatis hanya untuk lamaran yang masih aktif dan punya lebih dari satu entri.
             'timelineOpen' => $isActive && count($timeline) > 1,
-            'cancelledAt' => $cancelled ? $this->format($cancelled->changed_at, 'j M Y') : null,
+            'cancelledAt' => $this->cancelledAt($histories),
         ];
     }
 
@@ -144,28 +144,13 @@ class CandidateApplicationService
      */
     public function timeline(Collection $histories): array
     {
-        $entries = [];
+        $last = $histories->count() - 1;
 
-        foreach ($histories->values() as $index => $history) {
-            $isInitial = $index === $histories->count() - 1 && $history->status === ApplicationStatus::Pending;
-            $note = trim((string) $history->note);
-
-            $entries[] = [
-                'label' => $isInitial ? 'Lamaran dikirim' : Str::ucfirst(Str::lower($history->status->label())),
-                'date' => $this->format($history->changed_at, 'j M Y, H.i'),
-                'detail' => $isInitial ? 'Status awal: '.$history->status->label() : null,
-                'note' => $note !== '' ? $note : null,
-                'noteLabel' => $history->status === ApplicationStatus::Cancelled ? 'Catatan' : 'Catatan UMKM',
-                'dot' => match (true) {
-                    $isInitial, $history->status === ApplicationStatus::Accepted => 'g',
-                    $history->status === ApplicationStatus::Rejected => 'r',
-                    $history->status === ApplicationStatus::Cancelled => 'w',
-                    default => '',
-                },
-            ];
-        }
-
-        return $entries;
+        return $histories->values()
+            ->map(fn (ApplicationStatusHistory $history, int $index) => $history->timelineEntry(
+                $index === $last && $history->status === ApplicationStatus::Pending
+            ))
+            ->all();
     }
 
     /**
@@ -178,6 +163,14 @@ class CandidateApplicationService
     }
 
     /** Contoh: "4 Nov 2026" atau "6 Nov 2026, 11.30". Null bila tanggal tidak tercatat. */
+    /** Tanggal lamaran dibatalkan kandidat, dari riwayat status, atau null. */
+    private function cancelledAt(Collection $histories): ?string
+    {
+        $cancelled = $histories->first(fn (ApplicationStatusHistory $h) => $h->status === ApplicationStatus::Cancelled);
+
+        return $cancelled ? $this->format($cancelled->changed_at, 'j M Y') : null;
+    }
+
     private function format(?CarbonInterface $date, string $pattern): ?string
     {
         return $date?->copy()->locale('id')->translatedFormat($pattern);

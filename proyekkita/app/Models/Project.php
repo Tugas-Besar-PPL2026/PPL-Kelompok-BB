@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\ApplicationStatus;
 use App\Enums\ProjectStatus;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,10 +17,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Project extends Model
 {
-    use HasFactory;
-
-    protected $table = 'projects';
-
     public $timestamps = false;
 
     protected $fillable = [
@@ -98,6 +93,24 @@ class Project extends Model
     public function hasRemainingQuota(): bool
     {
         return $this->acceptedCount() < $this->quota;
+    }
+
+    /** [PBI-11] Jumlah kolom wajib yang sudah terisi dan jumlah seluruh kolom wajib, untuk syarat pengajuan moderasi. */
+    public function requiredFieldsFilled(): array
+    {
+        $fields = [
+            filled($this->title),
+            filled($this->category_id),
+            $this->skills->isNotEmpty(),
+            filled($this->description),
+            filled($this->expected_output),
+            filled($this->application_deadline),
+            filled($this->target_completion_date),
+            $this->quota > 0,
+            $this->total_compensation > 0,
+        ];
+
+        return [count(array_filter($fields)), count($fields)];
     }
 
     /** Proyek yang tampil di Eksplor Proyek. */

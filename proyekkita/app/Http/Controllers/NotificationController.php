@@ -30,7 +30,7 @@ class NotificationController extends Controller
         $user = $request->user();
         $filter = $this->notifications->normalizeFilter($request->query('status'));
         $type = $this->notifications->normalizeType($request->query('jenis'));
-        $items = $this->notifications->paginate($user, $filter, NotificationService::PER_PAGE, $type);
+        $items = $this->notifications->paginate($user, $filter, $type);
 
         // Mis. setelah menghapus item terakhir di halaman terakhir: kembali ke halaman terakhir yang masih ada.
         if ($items->isEmpty() && $items->currentPage() > 1 && $items->lastPage() >= 1) {

@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ServesSubmissionFile;
 use App\Exceptions\SubmissionReviewNotAllowedException;
 use App\Http\Requests\SubmissionReviewRequest;
 use App\Models\Agreement;
 use App\Models\Submission;
 use App\Services\SubmissionReviewService;
-use App\Services\SubmissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -20,9 +20,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SubmissionReviewController extends Controller
 {
+    use ServesSubmissionFile;
+
     public function __construct(
         private SubmissionReviewService $reviews,
-        private SubmissionService $submissions,
     ) {}
 
     public function index(Agreement $agreement): View
@@ -48,18 +49,6 @@ class SubmissionReviewController extends Controller
     /** UMKM pemilik proyek membuka/mengunduh berkas suatu versi. */
     public function file(Agreement $agreement, Submission $submission): Response
     {
-        abort_unless((int) $submission->agreement_id === (int) $agreement->id, 404);
-        abort_unless(Gate::allows('download', $submission), 404);
-
-        $file = $this->submissions->locateFile($submission);
-
-        if ($file === null) {
-            return response()->view('kandidat.kesepakatan.berkas-tidak-ditemukan', [
-                'backUrl' => route('umkm.kesepakatan.tinjau.index', $agreement),
-                'backLabel' => 'Kembali ke Tinjau Hasil',
-            ], 404);
-        }
-
-        return $this->submissions->fileResponse($file);
+        return $this->submissionFile($agreement, $submission, ['url' => route('umkm.kesepakatan.tinjau.index', $agreement), 'label' => 'Kembali ke Tinjau Hasil']);
     }
 }
