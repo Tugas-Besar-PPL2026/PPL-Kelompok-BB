@@ -21,26 +21,37 @@ class NotificationPresenter
      * Kata kunci (dicari pada type + related_type) => [label kategori, ikon Lucide, kelas badge].
      * Urutan penting: yang lebih spesifik ditaruh di atas.
      */
+    // Satu definisi per kategori, dipakai ulang oleh beberapa kata kunci di CATEGORIES (hindari literal duplikat).
+    // Pembatalan kesepakatan (PBI-27/28) termasuk jenis "Kesepakatan", dengan ikon tersendiri.
+    private const CAT_CANCELLATION = ['Kesepakatan', 'circle-x', 'bad'];
+    private const CAT_VERIFICATION = ['Verifikasi', 'badge-check', 'pur'];
+    private const CAT_PAYMENT = ['Pembayaran', 'wallet', 'ok'];
+    private const CAT_PROGRESS = ['Progres', 'trending-up', 'info'];
+    private const CAT_SUBMISSION = ['Hasil Pekerjaan', 'upload', 'info'];
+    private const CAT_EVALUATION = ['Evaluasi', 'star', 'warn'];
+    private const CAT_AGREEMENT = ['Kesepakatan', 'handshake', 'info'];
+    private const CAT_APPLICATION = ['Lamaran', 'send', 'info'];
+    private const CAT_PROJECT = ['Proyek', 'briefcase', 'grey'];
+
     public const CATEGORIES = [
-        // Pembatalan kesepakatan (PBI-27/28) termasuk jenis "Kesepakatan", dengan ikon tersendiri.
-        'cancellation' => ['Kesepakatan', 'circle-x', 'bad'],
-        'pembatalan' => ['Kesepakatan', 'circle-x', 'bad'],
-        'verification' => ['Verifikasi', 'badge-check', 'pur'],
-        'umkm_profile' => ['Verifikasi', 'badge-check', 'pur'],
-        'payment' => ['Pembayaran', 'wallet', 'ok'],
-        'pembayaran' => ['Pembayaran', 'wallet', 'ok'],
-        'progress' => ['Progres', 'trending-up', 'info'],
-        'progres' => ['Progres', 'trending-up', 'info'],
-        'submission' => ['Hasil Pekerjaan', 'upload', 'info'],
-        'penyerahan' => ['Hasil Pekerjaan', 'upload', 'info'],
-        'revision' => ['Hasil Pekerjaan', 'upload', 'info'],
-        'evaluat' => ['Evaluasi', 'star', 'warn'],
-        'agreement' => ['Kesepakatan', 'handshake', 'info'],
-        'kesepakatan' => ['Kesepakatan', 'handshake', 'info'],
-        'application' => ['Lamaran', 'send', 'info'],
-        'lamaran' => ['Lamaran', 'send', 'info'],
-        'proyek' => ['Proyek', 'briefcase', 'grey'],
-        'project' => ['Proyek', 'briefcase', 'grey'],
+        'cancellation' => self::CAT_CANCELLATION,
+        'pembatalan' => self::CAT_CANCELLATION,
+        'verification' => self::CAT_VERIFICATION,
+        'umkm_profile' => self::CAT_VERIFICATION,
+        'payment' => self::CAT_PAYMENT,
+        'pembayaran' => self::CAT_PAYMENT,
+        'progress' => self::CAT_PROGRESS,
+        'progres' => self::CAT_PROGRESS,
+        'submission' => self::CAT_SUBMISSION,
+        'penyerahan' => self::CAT_SUBMISSION,
+        'revision' => self::CAT_SUBMISSION,
+        'evaluat' => self::CAT_EVALUATION,
+        'agreement' => self::CAT_AGREEMENT,
+        'kesepakatan' => self::CAT_AGREEMENT,
+        'application' => self::CAT_APPLICATION,
+        'lamaran' => self::CAT_APPLICATION,
+        'proyek' => self::CAT_PROJECT,
+        'project' => self::CAT_PROJECT,
     ];
 
     private const DEFAULT_CATEGORY = ['Umum', 'bell', 'grey'];
