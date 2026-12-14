@@ -14,6 +14,9 @@ use Carbon\CarbonInterface;
  */
 class AgreementPresenter
 {
+    /** Keterangan untuk tahap linimasa yang belum bisa dimulai karena tahap sebelumnya belum selesai. */
+    private const NOTE_WAITING_PREVIOUS_STAGE = 'Menunggu tahapan sebelumnya';
+
     /** Kode tampilan, mis. KSP-2026-018 (tahun lamaran + nomor kesepakatan). */
     public static function code(Agreement $agreement): string
     {
@@ -99,9 +102,9 @@ class AgreementPresenter
                 'state' => $active ? 'done' : ($status === AgreementStatus::Sent ? 'current' : 'todo'),
             ],
             ['label' => 'Pengerjaan', 'note' => $active ? 'Pekerjaan berjalan' : 'Menunggu kesepakatan aktif', 'state' => $done ? 'done' : ($active ? 'current' : 'todo')],
-            ['label' => 'Peninjauan hasil', 'note' => $done ? 'Hasil disetujui' : 'Menunggu tahapan sebelumnya', 'state' => $done ? 'done' : 'todo'],
-            ['label' => 'Pembayaran', 'note' => $done ? 'Seluruh termin dikonfirmasi' : 'Menunggu tahapan sebelumnya', 'state' => $done ? 'done' : 'todo'],
-            ['label' => 'Selesai', 'note' => $done ? 'Kesepakatan selesai' : 'Menunggu tahapan sebelumnya', 'state' => $done ? 'done' : 'todo'],
+            ['label' => 'Peninjauan hasil', 'note' => $done ? 'Hasil disetujui' : self::NOTE_WAITING_PREVIOUS_STAGE, 'state' => $done ? 'done' : 'todo'],
+            ['label' => 'Pembayaran', 'note' => $done ? 'Seluruh termin dikonfirmasi' : self::NOTE_WAITING_PREVIOUS_STAGE, 'state' => $done ? 'done' : 'todo'],
+            ['label' => 'Selesai', 'note' => $done ? 'Kesepakatan selesai' : self::NOTE_WAITING_PREVIOUS_STAGE, 'state' => $done ? 'done' : 'todo'],
         ];
     }
 
