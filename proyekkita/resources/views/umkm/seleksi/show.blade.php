@@ -12,6 +12,7 @@
 
 @section('content')
     @php
+    
         $backUrl = route('umkm.seleksi.index', ['proyek' => $project->id, 'status' => $listStatus?->value]);
 
         // Keterampilan yang dibutuhkan proyek ditampilkan lebih dulu dan lebih tebal.
