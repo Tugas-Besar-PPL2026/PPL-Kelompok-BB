@@ -124,16 +124,28 @@ class SelectionPresenter
             return null;
         }
 
-        if (! preg_match('#^[a-z][a-z0-9+.\-]*:#i', $link) || preg_match('#^[a-z0-9.\-]+:\d+(/|$)#i', $link)) {
-            $link = 'https://'.ltrim($link, '/');
-        }
+        $link = self::withScheme($link);
 
+        return self::isWebUrl($link) && filter_var($link, FILTER_VALIDATE_URL) ? $link : null;
+    }
+
+    /** Tautan tanpa skema (atau berbentuk host:port) diberi awalan https://. */
+    private static function withScheme(string $link): string
+    {
+        $hasScheme = preg_match('#^[a-z][a-z0-9+.\-]*:#i', $link) && ! preg_match('#^[a-z0-9.\-]+:\d+(/|$)#i', $link);
+
+        return $hasScheme ? $link : 'https://'.ltrim($link, '/');
+    }
+
+    /** Hanya http/https dengan host yang memuat titik (mis. drive.google.com). */
+    private static function isWebUrl(string $link): bool
+    {
         $parts = parse_url($link);
-        if ($parts === false || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true) || empty($parts['host'])) {
-            return null;
-        }
 
-        return filter_var($link, FILTER_VALIDATE_URL) ? $link : null;
+        return $parts !== false
+            && in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            && ! empty($parts['host'])
+            && str_contains($parts['host'], '.');
     }
 
     /** Label singkat tautan: tanpa skema, tanpa "www.", tanpa garis miring penutup. */

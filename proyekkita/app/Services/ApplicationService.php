@@ -78,6 +78,17 @@ class ApplicationService
                     'changed_at' => now(),
                 ]);
 
+                // [PBI-41] UMKM pemilik proyek diberi tahu ada lamaran baru (ikut batal bila transaksi gagal).
+                $umkmUserId = $locked->umkmProfile()->value('user_id');
+                if ($umkmUserId !== null) {
+                    app(NotificationService::class)->sendAbout((int) $umkmUserId, [
+                        'type' => 'lamaran_baru',
+                        'message' => "{$profile->full_name} melamar proyek {$locked->title}.",
+                        'related_type' => 'application',
+                        'related_id' => $application->id,
+                    ]);
+                }
+
                 return $application;
             });
         } catch (UniqueConstraintViolationException) {

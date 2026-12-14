@@ -25,6 +25,10 @@
         $tgl = fn ($d) => $d?->locale('id')->translatedFormat('j M Y');
     @endphp
 
+    @error('alasan')
+        <div class="al bad mb16"><i data-lucide="circle-alert" class="ic" width="19" height="19"></i><div>{{ $message }}</div></div>
+    @enderror
+
     <div class="ph">
         <div>
             <h1>Proyek Saya</h1>
@@ -125,6 +129,13 @@
                         <span class="sub">Admin sedang memeriksa proyek ini.</span>
                     @elseif ($project->status === \App\Enums\ProjectStatus::Rejected)
                         <span class="sub">Proyek ditolak dan tidak ditampilkan kepada kandidat.</span>
+                    @endif
+
+                    @if ($project->status === \App\Enums\ProjectStatus::Published)
+                        {{-- PBI-22: ubah proyek yang sudah dipublikasikan --}}
+                        <a href="{{ route('umkm.proyek.perbarui', $project) }}" class="btn o sm" dusk="ubah-proyek-{{ $project->id }}">Ubah Proyek</a>
+                        {{-- PBI-23: tutup proyek --}}
+                        @include('umkm.proyek._modal-tutup', ['project' => $project])
                     @endif
 
                     @if ($action)

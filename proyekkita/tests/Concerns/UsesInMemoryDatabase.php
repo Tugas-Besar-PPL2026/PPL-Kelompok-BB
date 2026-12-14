@@ -2,6 +2,8 @@
 
 namespace Tests\Concerns;
 
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+
 /**
  * Memaksa test memakai SQLite in-memory.
  *
@@ -17,6 +19,12 @@ trait UsesInMemoryDatabase
 
         $app['config']->set('database.default', 'sqlite');
         $app['config']->set('database.connections.sqlite.database', ':memory:');
+
+        // Penanda migrasi RefreshDatabase dipakai bersama semua koneksi. Kalau test MySQL jalan duluan,
+        // SQLite in-memory dianggap sudah dimigrasi padahal tabelnya belum ada (error "no such table").
+        // Penanda direset sebelum dan sesudah test ini supaya SQLite dan MySQL selalu dimigrasi sendiri.
+        RefreshDatabaseState::$migrated = false;
+        $this->beforeApplicationDestroyed(fn () => RefreshDatabaseState::$migrated = false);
 
         return $app;
     }

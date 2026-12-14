@@ -39,6 +39,9 @@ class ProjectMonitoringService
             ->withCount([
                 // Lamaran yang dibatalkan kandidat tidak dihitung sebagai pelamar.
                 'applications as applicants_count' => fn ($query) => $query->where('status', '!=', ApplicationStatus::Cancelled->value),
+                // [PBI-23] Untuk modal Tutup Proyek: kandidat diterima dan pelamar yang belum diputuskan.
+                'applications as accepted_count' => fn ($query) => $query->where('status', ApplicationStatus::Accepted->value),
+                'applications as undecided_count' => fn ($query) => $query->whereIn('status', [ApplicationStatus::Pending->value, ApplicationStatus::Shortlisted->value]),
             ])
             ->orderByDesc('id')
             ->paginate($perPage);

@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Enums\AgreementStatus;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Enums\CancellationStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Model untuk tabel agreements.
@@ -16,10 +17,6 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  */
 class Agreement extends Model
 {
-    use HasFactory;
-
-    protected $table = 'agreements';
-
     public $timestamps = false;
 
     protected $fillable = [
@@ -33,6 +30,7 @@ class Agreement extends Model
         'rejection_reason',
         'sent_at',
         'approved_at',
+        'rejected_at', // [PBI-25] waktu kandidat menolak kesepakatan
     ];
 
     protected function casts(): array
@@ -44,6 +42,7 @@ class Agreement extends Model
             'status' => AgreementStatus::class,
             'sent_at' => 'datetime',
             'approved_at' => 'datetime',
+            'rejected_at' => 'datetime',
         ];
     }
 
@@ -57,9 +56,21 @@ class Agreement extends Model
         return $this->hasMany(AgreementCancellation::class)->latest('created_at');
     }
 
+    /** [PBI-27/28] Permintaan pembatalan yang masih menunggu tanggapan (paling banyak satu). */
+    public function pendingCancellation(): HasOne
+    {
+        return $this->hasOne(AgreementCancellation::class)
+            ->where('status', CancellationStatus::Pending->value)
+            ->latestOfMany('id');
+    }
+
     public function progressUpdates(): HasMany
     {
-        return $this->hasMany(ProgressUpdate::class)->latest('created_at');
+        // created_at punya presisi detik; id sebagai tie-breaker agar
+        // laporan terbaru tidak ambigu saat tersimpan pada detik yang sama.
+        return $this->hasMany(ProgressUpdate::class)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 
     public function submissions(): HasMany

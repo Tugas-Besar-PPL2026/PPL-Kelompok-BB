@@ -2,48 +2,27 @@
 
 namespace App\Enums;
 
+use App\Enums\Attributes\Tampilan;
+use App\Enums\Concerns\HasTampilan;
+
 /**
  * Status kesepakatan pekerjaan.
  * Nilai yang disimpan di kolom agreements.status, lengkap dengan label dan warna badge untuk tampilan.
  */
 enum AgreementStatus: string
 {
+    use HasTampilan;
+
+    #[Tampilan('Draf', 'grey')]
     case Draft = 'draft';
+    #[Tampilan('Menunggu Persetujuan', 'warn')]
     case Sent = 'sent';
+    #[Tampilan('Aktif', 'ok')]
     case Active = 'active';
+    #[Tampilan('Ditolak', 'bad')]
     case Rejected = 'rejected';
+    #[Tampilan('Selesai', 'ok')]
     case Completed = 'completed';
+    #[Tampilan('Dibatalkan', 'grey')]
     case Cancelled = 'cancelled';
-
-    /** Label bahasa Indonesia yang tampil di antarmuka. */
-    public function label(): string
-    {
-        return match ($this) {
-            self::Draft => 'Draf',
-            self::Sent => 'Menunggu Persetujuan',
-            self::Active => 'Aktif',
-            self::Rejected => 'Ditolak',
-            self::Completed => 'Selesai',
-            self::Cancelled => 'Dibatalkan',
-        };
-    }
-
-    /** Kelas warna badge di CSS (ok, warn, bad, info, grey, pur). */
-    public function badge(): string
-    {
-        return match ($this) {
-            self::Draft => 'grey',
-            self::Sent => 'warn',
-            self::Active => 'ok',
-            self::Rejected => 'bad',
-            self::Completed => 'ok',
-            self::Cancelled => 'grey',
-        };
-    }
-
-    /** @return array<string, string> nilai => label, untuk select/filter */
-    public static function options(): array
-    {
-        return array_column(array_map(fn (self $s) => ['v' => $s->value, 'l' => $s->label()], self::cases()), 'l', 'v');
-    }
 }

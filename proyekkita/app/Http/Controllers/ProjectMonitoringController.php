@@ -19,8 +19,11 @@ class ProjectMonitoringController extends Controller
         $user = $request->user();
         abort_unless($user->isUmkm(), 403, 'Halaman ini khusus UMKM.');
 
+        // Profil dijamin ada oleh middleware umkm.profile (belum ada: diarahkan ke halaman profil, bukan 403).
         $umkm = $user->umkmProfile;
-        abort_if(! $umkm, 403, 'Lengkapi profil usaha terlebih dahulu.');
+        
+        // Tolak akses jika UMKM belum memiliki profil usaha
+        abort_if($umkm === null, 403, 'Profil usaha belum tersedia.');
 
         // Nilai status yang tidak dikenal dianggap tidak ada filter (tampil Semua).
         $status = ProjectStatus::tryFrom($request->string('status')->toString());
