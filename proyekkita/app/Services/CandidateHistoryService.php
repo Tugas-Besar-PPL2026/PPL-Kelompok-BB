@@ -58,9 +58,9 @@ class CandidateHistoryService
     /** Statistik kartu ringkasan: rata-rata penilaian, jumlah proyek selesai, pengalaman terbaru. */
     public function stats(?CandidateProfile $profile): array
     {
-        $userId = $profile?->ownerId();
+        $user = $profile?->user;
         $latest = $this->completedAgreementsQuery($profile)->first();
-        $summary = $userId ? $this->ratingSummary->forReviewee($userId) : [
+        $summary = $user ? $this->ratingSummary->forReviewee($user->id) : [
             'average_raw' => null,
             'average_formatted' => null,
             'count' => 0,
@@ -124,10 +124,13 @@ class CandidateHistoryService
             'code' => AgreementPresenter::code($agreement),
             'title' => $project?->title ?? '-',
             'category' => $project?->category?->name ?? '-',
-            'umkmName' => $project?->umkmProfile?->displayName() ?? '-',
+            'umkmName' => $project?->umkmProfile?->business_name ?? '-',
             'period' => $this->period($agreement),
             'labelPenilai' => $labelPenilai,
-            'evaluation' => $evaluation?->only(['rating', 'comment']),
+            'evaluation' => $evaluation === null ? null : [
+                'rating' => $evaluation->rating,
+                'comment' => $evaluation->comment,
+            ],
         ];
     }
 

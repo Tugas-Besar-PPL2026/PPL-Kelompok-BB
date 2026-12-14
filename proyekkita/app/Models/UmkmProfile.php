@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\VerificationStatus;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class UmkmProfile extends Model
 {
+    use HasFactory;
+
+    protected $table = 'umkm_profiles';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -61,38 +66,5 @@ class UmkmProfile extends Model
     public function averageRating(): ?float
     {
         return $this->user?->averageRating();
-    }
-
-    /** Nama usaha, untuk ditampilkan sebagai pihak kesepakatan. */
-    public function displayName(): ?string
-    {
-        return $this->business_name;
-    }
-
-    /** Id akun pemilik profil ini. */
-    public function ownerId(): ?int
-    {
-        return $this->user_id !== null ? (int) $this->user_id : null;
-    }
-
-    /**
-     * [PBI-01] Setelah isian diubah (fill), status kembali Menunggu Verifikasi bila profil terverifikasi mengubah kolom
-     * verifikasi, atau profil yang ditolak diubah. Mengembalikan true bila status direset.
-     */
-    public function resetVerificationIfNeeded(): bool
-    {
-        $status = $this->verification_status;
-        $verifiedAndAffected = $status === VerificationStatus::Verified && $this->isDirty(self::VERIFICATION_FIELDS);
-        $rejectedAndEdited = $status === VerificationStatus::Rejected && $this->isDirty();
-
-        if (! $verifiedAndAffected && ! $rejectedAndEdited) {
-            return false;
-        }
-
-        $this->verification_status = VerificationStatus::Pending;
-        $this->verified_at = null;
-        $this->rejection_reason = null;
-
-        return true;
     }
 }

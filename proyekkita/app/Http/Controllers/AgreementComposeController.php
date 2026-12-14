@@ -3,15 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AgreementStatus;
+use App\Enums\ApplicationStatus;
 use App\Exceptions\AgreementNotAllowedException;
 use App\Http\Requests\AgreementComposeRequest;
 use App\Models\Agreement;
 use App\Models\Application;
 use App\Services\AgreementComposeService;
-use App\Enums\ApplicationStatus;
-use App\Support\AgreementHeader;
-use Carbon\CarbonInterface;
-use Illuminate\Support\Collection;
 use App\Support\AgreementPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -65,15 +62,16 @@ class AgreementComposeController extends Controller
         ]);
 
         $application = $agreement->application;
-        $models = AgreementHeader::models($agreement);
+        $acceptedAt = $application->statusHistories
+            ->first(fn ($history) => $history->status === ApplicationStatus::Accepted)?->changed_at;
 
         return view('umkm.kesepakatan.susun', [
             'agreement' => $agreement,
             'application' => $application,
-            'project' => $models['project'],
-            'candidate' => $models['candidate'],
-            'acceptedAt' => $this->acceptedAt($application->statusHistories),
-            'terms' => AgreementPresenter::terms($models['project']),
+            'project' => $application->project,
+            'candidate' => $application->candidateProfile,
+            'acceptedAt' => $acceptedAt,
+            'terms' => AgreementPresenter::terms($application->project),
             'code' => AgreementPresenter::code($agreement),
         ]);
     }
@@ -95,11 +93,5 @@ class AgreementComposeController extends Controller
 
         return redirect()->route('umkm.kesepakatan.edit', $agreement)
             ->with('success', 'Draf kesepakatan berhasil disimpan.');
-    }
-
-    /** [PBI-24] Waktu lamaran berstatus Diterima, dari riwayat status lamaran. */
-    private function acceptedAt(Collection $histories): ?CarbonInterface
-    {
-        return $histories->first(fn ($history) => $history->status === ApplicationStatus::Accepted)?->changed_at;
     }
 }

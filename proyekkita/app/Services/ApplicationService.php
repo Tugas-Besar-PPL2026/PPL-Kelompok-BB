@@ -81,12 +81,13 @@ class ApplicationService
                 // [PBI-41] UMKM pemilik proyek diberi tahu ada lamaran baru (ikut batal bila transaksi gagal).
                 $umkmUserId = $locked->umkmProfile()->value('user_id');
                 if ($umkmUserId !== null) {
-                    app(NotificationService::class)->sendAbout((int) $umkmUserId, [
-                        'type' => 'lamaran_baru',
-                        'message' => "{$profile->full_name} melamar proyek {$locked->title}.",
-                        'related_type' => 'application',
-                        'related_id' => $application->id,
-                    ]);
+                    app(NotificationService::class)->send(
+                        (int) $umkmUserId,
+                        'lamaran_baru',
+                        "{$profile->full_name} melamar proyek {$locked->title}.",
+                        'application',
+                        $application->id,
+                    );
                 }
 
                 return $application;

@@ -62,24 +62,14 @@ class NotificationService
      * [TC-PBI41-012] Membuat satu notifikasi. Pesan dipotong 255 karakter (per karakter, bukan byte).
      * Bila dipanggil di dalam DB::transaction, notifikasi ikut dibatalkan saat transaksi gagal.
      */
-    public function send(User|int $user, string $type, string $message): Notification
-    {
-        return $this->sendAbout($user, ['type' => $type, 'message' => $message]);
-    }
-
-    /**
-     * Seperti send(), dengan data terkait agar notifikasi bisa dibuka ke halaman tujuannya.
-     *
-     * @param  array{type: string, message: string, related_type?: ?string, related_id?: ?int}  $isi
-     */
-    public function sendAbout(User|int $user, array $isi): Notification
+    public function send(User|int $user, string $type, string $message, ?string $relatedType = null, ?int $relatedId = null): Notification
     {
         return Notification::create([
             'user_id' => $user instanceof User ? $user->id : $user,
-            'type' => $isi['type'],
-            'message' => mb_substr($isi['message'], 0, self::MAX_MESSAGE),
-            'related_type' => $isi['related_type'] ?? null,
-            'related_id' => $isi['related_id'] ?? null,
+            'type' => $type,
+            'message' => mb_substr($message, 0, self::MAX_MESSAGE),
+            'related_type' => $relatedType,
+            'related_id' => $relatedId,
             'is_read' => false,
         ]);
     }
@@ -97,7 +87,7 @@ class NotificationService
     }
 
     /** Daftar notifikasi milik pengguna sesuai filter status dan jenis, terbaru di atas. */
-    public function paginate(User $user, string $filter, ?string $type = null): LengthAwarePaginator
+    public function paginate(User $user, string $filter, int $perPage = self::PER_PAGE, ?string $type = null): LengthAwarePaginator
     {
         $query = $this->ownedBy($user);
 
@@ -114,7 +104,7 @@ class NotificationService
         return $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate($perPage)
             ->withQueryString();
     }
 
@@ -195,15 +185,21 @@ class NotificationService
         };
     }
 
-    /** Lamaran: UMKM pemilik proyek ke Seleksi Kandidat, kandidat pelamar ke Lamaran Saya (ApplicationPolicy). */
     private function applicationUrl(?Application $application, User $user): ?string
     {
-        return match (true) {
-            $application === null => null,
-            $user->isUmkm() => $user->can('view', $application) ? route('umkm.seleksi.index', ['proyek' => $application->project_id]) : null,
-            $user->can('own', $application) => route('kandidat.lamaran.index'),
-            default => null,
-        };
+        if ($application === null) {
+            return null;
+        }
+
+        if ($user->isUmkm()) {
+            return (int) $application->project?->umkmProfile?->user_id === (int) $user->id
+                ? route('umkm.seleksi.index', ['proyek' => $application->project_id])
+                : null;
+        }
+
+        return $user->isKandidat() && (int) $application->candidateProfile?->user_id === (int) $user->id
+            ? route('kandidat.lamaran.index')
+            : null;
     }
 
     private function projectUrl(?Project $project, User $user): ?string
@@ -212,7 +208,7 @@ class NotificationService
             $project === null => null,
             $user->isAdmin() => route('admin.moderasi.index', ['project' => $project->id]),
             $user->isKandidat() => route('kandidat.proyek.show', $project),
-            $user->isUmkm() => $project->umkmProfile?->ownerId() === (int) $user->id ? route('umkm.proyek.index') : null,
+            $user->isUmkm() => (int) $project->umkmProfile?->user_id === (int) $user->id ? route('umkm.proyek.index') : null,
             default => null,
         };
     }

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\HandlesCandidateProfile;
 use App\Http\Requests\CandidatePortfolioRequest;
+use App\Models\CandidateProfile;
 use App\Models\Portfolio;
 use App\Services\CandidatePortfolioService;
 use Illuminate\Http\Request;
@@ -13,13 +13,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 class CandidatePortfolioController extends Controller
 {
-    use HandlesCandidateProfile;
-
     public function __construct(private CandidatePortfolioService $candidatePortfolios) {}
 
     public function edit(Request $request)
     {
-        $profile = $this->loadedCandidateProfile($request);
+        abort_unless($request->user()?->isKandidat(), 403);
+
+        $profile = $request->user()->candidateProfile?->load([
+            'skills' => fn ($q) => $q->orderBy('skills.id'),
+            'experiences' => fn ($q) => $q->orderBy('experiences.id'),
+            'portfolios' => fn ($q) => $q->orderBy('portfolios.id'),
+        ]);
 
         $portfolios = $profile?->portfolios ?? collect();
         $editingPortfolio = $request->filled('ubah_portofolio')
@@ -47,7 +51,14 @@ class CandidatePortfolioController extends Controller
             $request->file('file'),
         );
 
-        return $this->savedResponse($request, 'kandidat.profil.portofolio', 'Portofolio berhasil ditambahkan.', ['portfolio' => $portfolio]);
+        if ($request->wantsJson()) {
+            return response()->json([
+                'message' => 'Portofolio berhasil ditambahkan.',
+                'portfolio' => $portfolio,
+            ], 201);
+        }
+
+        return redirect()->route('kandidat.profil.portofolio')->with('success', 'Portofolio berhasil ditambahkan.');
     }
 
     public function update(CandidatePortfolioRequest $request, Portfolio $portfolio)
@@ -61,7 +72,14 @@ class CandidatePortfolioController extends Controller
             $request->boolean('remove_file'),
         );
 
-        return $this->savedResponse($request, 'kandidat.profil.portofolio', 'Portofolio berhasil diperbarui.', ['portfolio' => $updated]);
+        if ($request->wantsJson()) {
+            return response()->json([
+                'message' => 'Portofolio berhasil diperbarui.',
+                'portfolio' => $updated,
+            ]);
+        }
+
+        return redirect()->route('kandidat.profil.portofolio')->with('success', 'Portofolio berhasil diperbarui.');
     }
 
     public function destroy(Request $request, Portfolio $portfolio)
@@ -70,7 +88,13 @@ class CandidatePortfolioController extends Controller
 
         $this->candidatePortfolios->delete($portfolio);
 
-        return $this->savedResponse($request, 'kandidat.profil.portofolio', 'Portofolio berhasil dihapus.');
+        if ($request->wantsJson()) {
+            return response()->json([
+                'message' => 'Portofolio berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()->route('kandidat.profil.portofolio')->with('success', 'Portofolio berhasil dihapus.');
     }
 
     public function file(Portfolio $portfolio): Response
@@ -90,5 +114,13 @@ class CandidatePortfolioController extends Controller
         }
 
         return $disk->download($file['path'], $name, $headers);
+    }
+
+    private function resolveProfile(Request $request): CandidateProfile
+    {
+        $profile = $request->user()?->candidateProfile;
+        abort_if(! $profile, 403, 'Lengkapi data diri terlebih dahulu.');
+
+        return $profile;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ModerationDecision;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ProjectModeration extends Model
 {
+    use HasFactory;
+
+    protected $table = 'project_moderations';
+
     public const UPDATED_AT = null;
 
     protected $fillable = [

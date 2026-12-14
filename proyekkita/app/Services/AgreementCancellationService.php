@@ -14,7 +14,6 @@ use App\Models\Notification;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use App\Support\AgreementHeader;
 
 /**
  * [PBI-27, PBI-28 / FR-12] Pembatalan kesepakatan pekerjaan oleh UMKM atau kandidat.
@@ -91,7 +90,12 @@ class AgreementCancellationService
                 'status' => CancellationStatus::Pending,
             ]);
 
-            $this->notify($this->counterpartUserId($locked, $user), 'cancellation_requested', $this->pesan($locked, $user, 'mengajukan'), $locked->id);
+            $this->notify(
+                $this->counterpartUserId($locked, $user),
+                'cancellation_requested',
+                $this->partyName($locked, $user).' mengajukan pembatalan kesepakatan proyek '.$locked->application->project?->title.'.',
+                $locked->id,
+            );
 
             return $cancellation;
         });
@@ -105,11 +109,39 @@ class AgreementCancellationService
         return DB::transaction(function () use ($user, $agreement, $note, $target) {
             [$locked, $cancellation] = $this->lockPendingFor($user, $agreement, $target);
 
-            $cancellation->respond(CancellationStatus::Approved, $this->clean($note));
-            $this->cancelAgreement($locked);
+            $cancellation->status = CancellationStatus::Approved;
+            $cancellation->response_note = $this->clean($note);
+            $cancellation->responded_at = now();
+            $cancellation->save();
+
+            $locked->status = AgreementStatus::Cancelled;
+            $locked->save();
+
+            // Termin yang belum dibayar ikut gugur. Termin yang sudah dibayar/dikonfirmasi/dilaporkan tetap apa adanya.
+            Payment::query()
+                ->where('agreement_id', $locked->id)
+                ->where('status', PaymentStatus::Pending->value)
+                ->update(['status' => PaymentStatus::Cancelled->value]);
+
+            // Lamaran tidak lagi dihitung sebagai "Diterima", sehingga kuota proyek kembali tersedia.
+            $application = Application::query()->whereKey($locked->application_id)->lockForUpdate()->first();
+            if ($application && $application->status === ApplicationStatus::Accepted) {
+                $application->status = ApplicationStatus::Cancelled;
+                $application->save();
+                $application->statusHistories()->create([
+                    'status' => ApplicationStatus::Cancelled,
+                    'note' => self::HISTORY_NOTE,
+                    'changed_at' => now(),
+                ]);
+            }
 
             // [TC-PBI28-002, 010] "{nama penanggap} menyetujui pembatalan kesepakatan proyek {judul}."
-            $this->notify((int) $cancellation->requested_by, 'cancellation_approved', $this->pesan($locked, $user, 'menyetujui'), $locked->id);
+            $this->notify(
+                (int) $cancellation->requested_by,
+                'cancellation_approved',
+                $this->partyName($locked, $user).' menyetujui pembatalan kesepakatan proyek '.$locked->application->project?->title.'.',
+                $locked->id,
+            );
 
             return $cancellation;
         });
@@ -126,10 +158,18 @@ class AgreementCancellationService
         return DB::transaction(function () use ($user, $agreement, $note, $target) {
             [$locked, $cancellation] = $this->lockPendingFor($user, $agreement, $target);
 
-            $cancellation->respond(CancellationStatus::Rejected, $note);
+            $cancellation->status = CancellationStatus::Rejected;
+            $cancellation->response_note = $note;
+            $cancellation->responded_at = now();
+            $cancellation->save();
 
             // [TC-PBI28-010] "{nama penanggap} menolak pembatalan kesepakatan proyek {judul}."
-            $this->notify((int) $cancellation->requested_by, 'cancellation_rejected', $this->pesan($locked, $user, 'menolak'), $locked->id);
+            $this->notify(
+                (int) $cancellation->requested_by,
+                'cancellation_rejected',
+                $this->partyName($locked, $user).' menolak pembatalan kesepakatan proyek '.$locked->application->project?->title.'.',
+                $locked->id,
+            );
 
             return $cancellation;
         });
@@ -150,7 +190,11 @@ class AgreementCancellationService
     /** Nama pihak LAIN dari sudut pandang $user (UMKM -> nama kandidat, kandidat -> nama usaha UMKM). */
     public function counterpartName(Agreement $agreement, User $user): string
     {
-        return AgreementHeader::party($agreement, ! $user->isUmkm())['name'];
+        $agreement->loadMissing(['application.candidateProfile', 'application.project.umkmProfile']);
+
+        return $user->isUmkm()
+            ? (string) ($agreement->application->candidateProfile?->full_name ?? 'Kandidat')
+            : (string) ($agreement->application->project?->umkmProfile?->business_name ?? 'UMKM');
     }
 
     /** Pengguna ini adalah pihak lain yang perlu menanggapi permintaan pembatalan yang menunggu. */
@@ -166,46 +210,23 @@ class AgreementCancellationService
     /** Nama pihak untuk ditampilkan (nama usaha UMKM atau nama lengkap kandidat). */
     public function partyName(Agreement $agreement, User $user): string
     {
-        return AgreementHeader::party($agreement, $user->isUmkm())['name'];
+        $agreement->loadMissing(['application.candidateProfile', 'application.project.umkmProfile']);
+
+        return $user->isUmkm()
+            ? (string) ($agreement->application->project?->umkmProfile?->business_name ?? 'UMKM')
+            : (string) ($agreement->application->candidateProfile?->full_name ?? 'Kandidat');
     }
 
     /** ID pengguna pihak lain dalam kesepakatan. */
     public function counterpartUserId(Agreement $agreement, User $user): ?int
     {
-        return AgreementHeader::party($agreement, ! $user->isUmkm())['user_id'];
-    }
+        $agreement->loadMissing(['application.candidateProfile', 'application.project.umkmProfile']);
 
-    /**
-     * [PBI-28] Kesepakatan dibatalkan: termin yang belum dibayar ikut gugur dan lamaran tidak lagi dihitung Diterima.
-     * Termin yang sudah dibayar/dikonfirmasi/dilaporkan tetap apa adanya.
-     */
-    private function cancelAgreement(Agreement $locked): void
-    {
-        $locked->status = AgreementStatus::Cancelled;
-        $locked->save();
+        $id = $user->isUmkm()
+            ? $agreement->application->candidateProfile?->user_id
+            : $agreement->application->project?->umkmProfile?->user_id;
 
-        Payment::query()
-            ->where('agreement_id', $locked->id)
-            ->where('status', PaymentStatus::Pending->value)
-            ->update(['status' => PaymentStatus::Cancelled->value]);
-
-        // Lamaran tidak lagi dihitung sebagai "Diterima", sehingga kuota proyek kembali tersedia.
-        $application = Application::query()->whereKey($locked->application_id)->lockForUpdate()->first();
-        if ($application && $application->status === ApplicationStatus::Accepted) {
-            $application->status = ApplicationStatus::Cancelled;
-            $application->save();
-            $application->statusHistories()->create([
-                'status' => ApplicationStatus::Cancelled,
-                'note' => self::HISTORY_NOTE,
-                'changed_at' => now(),
-            ]);
-        }
-    }
-
-    /** "{nama pihak} {aksi} pembatalan kesepakatan proyek {judul}." */
-    private function pesan(Agreement $agreement, User $user, string $aksi): string
-    {
-        return $this->partyName($agreement, $user).' '.$aksi.' pembatalan kesepakatan proyek '.$agreement->application->project?->title.'.';
+        return $id !== null ? (int) $id : null;
     }
 
     private function lockAgreement(Agreement $agreement): Agreement

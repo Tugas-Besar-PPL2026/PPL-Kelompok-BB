@@ -22,12 +22,17 @@ class CandidatePortfolioService
             $url = SelectionPresenter::safeUrl($portfolio->link);
             $file = $this->locateFile($portfolio);
 
-            return ['model' => $portfolio] + $portfolio->only(['id', 'title', 'description', 'link']) + [
+            return [
+                'model' => $portfolio,
+                'id' => $portfolio->id,
+                'title' => $portfolio->title,
+                'description' => $portfolio->description,
+                'link' => $portfolio->link,
                 'url' => $url,
                 'url_label' => $url ? SelectionPresenter::displayUrl($url) : null,
-                'has_file' => $portfolio->fileName() !== null,
+                'has_file' => filled($portfolio->file_path),
                 'file_available' => $file !== null,
-                'file_name' => $portfolio->fileName(),
+                'file_name' => filled($portfolio->file_path) ? basename($portfolio->file_path) : null,
                 'file_size' => $file ? SelectionPresenter::fileSize($file['size']) : null,
             ];
         });

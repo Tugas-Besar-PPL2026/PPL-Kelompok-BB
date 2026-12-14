@@ -21,11 +21,4 @@ class ApplicationPolicy
     {
         return $this->view($user, $application);
     }
-
-    /** [PBI-16 / PBI-41] Kandidat pelamar pemilik lamaran ini. */
-    public function own(User $user, Application $application): bool
-    {
-        return $user->isKandidat()
-            && (int) $application->candidateProfile?->user_id === $user->id;
-    }
 }

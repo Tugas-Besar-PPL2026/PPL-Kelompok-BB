@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\ServesSubmissionFile;
 use App\Enums\SubmissionStatus;
 use App\Exceptions\SubmissionNotAllowedException;
 use App\Http\Requests\SubmissionRequest;
 use App\Models\Agreement;
 use App\Models\Submission;
 use App\Services\SubmissionService;
-use App\Support\SubmissionPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -19,23 +17,18 @@ use Symfony\Component\HttpFoundation\Response;
  * [PBI-31 / FR-14] Kandidat menyerahkan hasil pekerjaan (Versi 1) dan melihat Riwayat Versi.
  *
  * Peninjauan oleh UMKM (PBI-32) dan pengiriman versi perbaikan (PBI-33) bukan bagian dari controller ini;
- * keduanya memakai ulang SubmissionService, SubmissionFileService, SubmissionPresenter, dan SubmissionPolicy.
+ * keduanya memakai ulang SubmissionService dan SubmissionPolicy.
  * Kesepakatan atau versi milik kandidat lain menghasilkan 404 agar keberadaannya tidak terungkap (BR-31-02).
  */
 class SubmissionController extends Controller
 {
-    use ServesSubmissionFile;
-
-    public function __construct(
-        private SubmissionService $submissions,
-        private SubmissionPresenter $presenter,
-    ) {}
+    public function __construct(private SubmissionService $submissions) {}
 
     public function index(Agreement $agreement): View
     {
         abort_unless(Gate::allows('viewAny', [Submission::class, $agreement]), 404);
 
-        return view('kandidat.kesepakatan.penyerahan', $this->presenter->page($agreement));
+        return view('kandidat.kesepakatan.penyerahan', $this->submissions->page($agreement));
     }
 
     public function store(SubmissionRequest $request, Agreement $agreement): RedirectResponse
@@ -62,6 +55,18 @@ class SubmissionController extends Controller
     /** Unduh/buka berkas suatu versi. PDF dan gambar dibuka di browser, ZIP diunduh. */
     public function file(Agreement $agreement, Submission $submission): Response
     {
-        return $this->submissionFile($agreement, $submission, ['url' => route('kandidat.kesepakatan.penyerahan.index', $agreement), 'label' => 'Kembali ke Penyerahan Hasil']);
+        abort_unless((int) $submission->agreement_id === (int) $agreement->id, 404);
+        abort_unless(Gate::allows('download', $submission), 404);
+
+        $file = $this->submissions->locateFile($submission);
+
+        if ($file === null) {
+            return response()->view('kandidat.kesepakatan.berkas-tidak-ditemukan', [
+                'backUrl' => route('kandidat.kesepakatan.penyerahan.index', $agreement),
+                'backLabel' => 'Kembali ke Penyerahan Hasil',
+            ], 404);
+        }
+
+        return $this->submissions->fileResponse($file);
     }
 }

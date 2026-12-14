@@ -31,7 +31,7 @@ class AgreementController extends Controller
 
     public function umkmIndex(Request $request): View
     {
-        return $this->page(true, $request->query('status'), null);
+        return $this->umkmPage($request->query('status'), null);
     }
 
     public function umkmShow(Agreement $agreement): View|RedirectResponse
@@ -42,12 +42,12 @@ class AgreementController extends Controller
             return redirect()->route('umkm.kesepakatan.edit', $agreement);
         }
 
-        return $this->page(true, $this->agreements->tabFor($agreement, AgreementListService::UMKM_TABS), $agreement);
+        return $this->umkmPage($this->agreements->tabFor($agreement, AgreementListService::UMKM_TABS), $agreement);
     }
 
     public function candidateIndex(Request $request): View
     {
-        return $this->page(false, $request->query('status'), null);
+        return $this->candidatePage($request->query('status'), null);
     }
 
     public function candidateShow(Agreement $agreement): View|RedirectResponse
@@ -59,18 +59,31 @@ class AgreementController extends Controller
             return redirect()->route('kandidat.kesepakatan.tanggapi', $agreement);
         }
 
-        return $this->page(false, $this->agreements->tabFor($agreement, AgreementListService::CANDIDATE_TABS), $agreement);
+        return $this->candidatePage($this->agreements->tabFor($agreement, AgreementListService::CANDIDATE_TABS), $agreement);
     }
 
-    /** Halaman daftar kesepakatan UMKM ($umkm = true) atau kandidat, dengan detail kesepakatan terpilih bila ada. */
-    private function page(bool $umkm, ?string $status, ?Agreement $selected): View
+    private function umkmPage(?string $status, ?Agreement $selected): View
     {
-        $tabs = $umkm ? AgreementListService::UMKM_TABS : AgreementListService::CANDIDATE_TABS;
+        $tabs = AgreementListService::UMKM_TABS;
         $tab = $this->agreements->tabFromRequest($status, $tabs);
-        $user = request()->user();
-        $query = $umkm ? $this->agreements->umkmQuery($user) : $this->agreements->candidateQuery($user);
+        $query = $this->agreements->umkmQuery(request()->user());
 
-        return view($umkm ? 'umkm.kesepakatan.index' : 'kandidat.kesepakatan.index', [
+        return view('umkm.kesepakatan.index', [
+            'tabs' => $tabs,
+            'tab' => $tab,
+            'counts' => $this->agreements->counts($query, $tabs),
+            'items' => $this->agreements->list($query, $tabs[$tab][1]),
+            'detail' => $selected ? $this->agreements->detail($selected) : null,
+        ]);
+    }
+
+    private function candidatePage(?string $status, ?Agreement $selected): View
+    {
+        $tabs = AgreementListService::CANDIDATE_TABS;
+        $tab = $this->agreements->tabFromRequest($status, $tabs);
+        $query = $this->agreements->candidateQuery(request()->user());
+
+        return view('kandidat.kesepakatan.index', [
             'tabs' => $tabs,
             'tab' => $tab,
             'counts' => $this->agreements->counts($query, $tabs),
