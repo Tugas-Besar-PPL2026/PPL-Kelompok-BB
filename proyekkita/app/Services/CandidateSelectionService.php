@@ -128,21 +128,8 @@ class CandidateSelectionService
             return [];
         }
 
-        $ratings = Evaluation::query()
-            ->whereIn('reviewee_id', $profiles->pluck('user_id')->unique())
-            ->selectRaw('reviewee_id, AVG(rating) as avg_rating, COUNT(*) as total')
-            ->groupBy('reviewee_id')
-            ->get()
-            ->keyBy('reviewee_id');
-
-        $completed = Agreement::query()
-            ->join('applications', 'applications.id', '=', 'agreements.application_id')
-            ->where('agreements.status', AgreementStatus::Completed->value)
-            ->whereIn('applications.candidate_profile_id', $profiles->pluck('id'))
-            ->selectRaw('applications.candidate_profile_id as profile_id, COUNT(*) as total')
-            ->groupBy('applications.candidate_profile_id')
-            ->get()
-            ->keyBy('profile_id');
+        $ratings = $this->ratingsFor($profiles);
+        $completed = $this->completedCountsFor($profiles);
 
         return $profiles->mapWithKeys(function ($profile) use ($ratings, $completed) {
             $rating = $ratings->get($profile->user_id);
@@ -153,5 +140,29 @@ class CandidateSelectionService
                 'completed' => (int) ($completed->get($profile->id)?->total ?? 0),
             ]];
         })->all();
+    }
+
+    /** Rata-rata rating dan jumlah evaluasi per kandidat, dikunci dengan user_id (reviewee_id). */
+    private function ratingsFor(Collection $profiles): Collection
+    {
+        return Evaluation::query()
+            ->whereIn('reviewee_id', $profiles->pluck('user_id')->unique())
+            ->selectRaw('reviewee_id, AVG(rating) as avg_rating, COUNT(*) as total')
+            ->groupBy('reviewee_id')
+            ->get()
+            ->keyBy('reviewee_id');
+    }
+
+    /** Jumlah proyek selesai (kesepakatan Completed) per profil kandidat, dikunci dengan id profil. */
+    private function completedCountsFor(Collection $profiles): Collection
+    {
+        return Agreement::query()
+            ->join('applications', 'applications.id', '=', 'agreements.application_id')
+            ->where('agreements.status', AgreementStatus::Completed->value)
+            ->whereIn('applications.candidate_profile_id', $profiles->pluck('id'))
+            ->selectRaw('applications.candidate_profile_id as profile_id, COUNT(*) as total')
+            ->groupBy('applications.candidate_profile_id')
+            ->get()
+            ->keyBy('profile_id');
     }
 }
