@@ -18,6 +18,8 @@ abstract class DuskTestCase extends BaseTestCase
 
     protected static bool $migrated = false;
 
+    protected static mixed $previousErrorHandler = null;
+
     /**
      * Jeda antar browser callback (ms) agar alur Dusk tidak terlalu cepat.
      */
@@ -42,6 +44,29 @@ abstract class DuskTestCase extends BaseTestCase
         static::configureDatabaseFallback();
 
         parent::setUp();
+
+        $consoleDir = base_path('tests/Browser/console');
+        $screenshotsDir = base_path('tests/Browser/screenshots');
+        if (! is_dir($consoleDir)) {
+            @mkdir($consoleDir, 0777, true);
+        }
+        if (! is_dir($screenshotsDir)) {
+            @mkdir($screenshotsDir, 0777, true);
+        }
+
+        if (static::$previousErrorHandler === null) {
+            static::$previousErrorHandler = set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+                if (
+                    str_contains($message, 'file_put_contents(/')
+                    && str_contains($message, '.log)')
+                    && str_contains($message, 'Permission denied')
+                ) {
+                    return true;
+                }
+
+                return false;
+            });
+        }
 
         if (! static::$migrated) {
             Artisan::call('migrate', ['--force' => true]);
