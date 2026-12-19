@@ -48,22 +48,21 @@ class UmkmEvaluationController extends Controller
     public function create(int $agreement): View|RedirectResponse
     {
         $user = Auth::user();
-
         $agreementModel = $this->findAuthorizedCompletedAgreement($user->id, $agreement);
 
         if (! $agreementModel) {
-            return redirect()
-                ->route('kandidat.evaluasi.index')
-                ->with('error', 'Kesepakatan tidak ditemukan atau belum berstatus selesai.');
+            return $this->redirectWithError(
+                'kandidat.evaluasi.index',
+                'Kesepakatan tidak ditemukan atau belum berstatus selesai.'
+            );
         }
 
         $existingEvaluation = $this->evaluations->given($agreementModel->id, $user->id);
-        $umkmStats = $this->evaluations->stats(AgreementHeader::party($agreementModel, true)['user_id']);
-        $agreementViewData = $this->buildAgreementViewData($agreementModel);
+        $umkmStats = $this->evaluations->stats($this->resolveUmkmUserId($agreementModel));
 
         return view('kandidat.evaluation.create', [
             'user' => $user,
-            'agreement' => $agreementViewData,
+            'agreement' => $this->buildAgreementViewData($agreementModel),
             'existingEvaluation' => $existingEvaluation,
             'isReadOnly' => $existingEvaluation !== null,
             'averageRating' => $umkmStats['average'],
@@ -74,19 +73,21 @@ class UmkmEvaluationController extends Controller
     public function store(Request $request, int $agreement): RedirectResponse
     {
         $user = Auth::user();
-
         $agreementModel = $this->findAuthorizedCompletedAgreement($user->id, $agreement);
 
         if (! $agreementModel) {
-            return redirect()
-                ->route('kandidat.evaluasi.index')
-                ->with('error', 'Kesepakatan tidak valid untuk dievaluasi.');
+            return $this->redirectWithError(
+                'kandidat.evaluasi.index',
+                'Kesepakatan tidak valid untuk dievaluasi.'
+            );
         }
 
         if ($this->evaluations->given($agreementModel->id, $user->id)) {
-            return redirect()
-                ->route('kandidat.kesepakatan.evaluasi.create', $agreementModel->id)
-                ->with('error', 'Evaluasi untuk kesepakatan ini sudah dikirim dan tidak dapat diubah atau dihapus.');
+            return $this->redirectWithError(
+                'kandidat.kesepakatan.evaluasi.create',
+                'Evaluasi untuk kesepakatan ini sudah dikirim dan tidak dapat diubah atau dihapus.',
+                $agreementModel->id
+            );
         }
 
         $validated = $request->validate([
@@ -94,17 +95,7 @@ class UmkmEvaluationController extends Controller
             'comment' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $umkmUserId = AgreementHeader::party($agreementModel, true)['user_id'];
-
-        DB::transaction(function () use ($validated, $agreementModel, $user, $umkmUserId): void {
-            Evaluation::create([
-                'agreement_id' => $agreementModel->id,
-                'reviewer_id' => $user->id,
-                'reviewee_id' => $umkmUserId,
-                'rating' => (int) $validated['rating'],
-                'comment' => $validated['comment'] ?? null,
-            ]);
-        });
+        $this->storeEvaluation($agreementModel, $user->id, $validated);
 
         return redirect()
             ->route('kandidat.kesepakatan.evaluasi.create', $agreementModel->id)
@@ -138,5 +129,37 @@ class UmkmEvaluationController extends Controller
             'project_title' => $project?->title ?? 'Proyek Kesepakatan',
             'code' => 'KSP-'.$agreement->id,
         ];
+    }
+
+    private function resolveUmkmUserId(Agreement $agreement): int
+    {
+        return (int) AgreementHeader::party($agreement, true)['user_id'];
+    }
+
+    /**
+     * @param  array{rating: int|string, comment?: string|null}  $validated
+     */
+    private function storeEvaluation(Agreement $agreement, int $reviewerId, array $validated): void
+    {
+        $umkmUserId = $this->resolveUmkmUserId($agreement);
+
+        DB::transaction(function () use ($validated, $agreement, $reviewerId, $umkmUserId): void {
+            Evaluation::create([
+                'agreement_id' => $agreement->id,
+                'reviewer_id' => $reviewerId,
+                'reviewee_id' => $umkmUserId,
+                'rating' => (int) $validated['rating'],
+                'comment' => $validated['comment'] ?? null,
+            ]);
+        });
+    }
+
+    private function redirectWithError(string $route, string $message, ?int $agreementId = null): RedirectResponse
+    {
+        $redirect = $agreementId !== null
+            ? redirect()->route($route, $agreementId)
+            : redirect()->route($route);
+
+        return $redirect->with('error', $message);
     }
 }
