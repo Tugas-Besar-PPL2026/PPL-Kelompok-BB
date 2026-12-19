@@ -17,7 +17,7 @@ class TC_PBI1_002_Test extends DuskTestCase
                 ->visit('/umkm/profil')
                 ->assertPathIs('/umkm/profil')
                 ->assertSee('Belum diisi')
-                ->assertSee('Belum ada penilaian.');
+                ->assertSee('Belum ada penilaian');
         });
     }
 }

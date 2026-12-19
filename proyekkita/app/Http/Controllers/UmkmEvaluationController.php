@@ -52,9 +52,7 @@ class UmkmEvaluationController extends Controller
         $agreementModel = $this->findAuthorizedCompletedAgreement($user->id, $agreement);
 
         if (! $agreementModel) {
-            return redirect()
-                ->route('kandidat.evaluasi.index')
-                ->with('error', 'Kesepakatan tidak ditemukan atau belum berstatus selesai.');
+            return $this->redirectWithError(null, 'Kesepakatan tidak ditemukan atau belum berstatus selesai.');
         }
 
         $existingEvaluation = $this->evaluations->given($agreementModel->id, $user->id);
@@ -78,15 +76,14 @@ class UmkmEvaluationController extends Controller
         $agreementModel = $this->findAuthorizedCompletedAgreement($user->id, $agreement);
 
         if (! $agreementModel) {
-            return redirect()
-                ->route('kandidat.evaluasi.index')
-                ->with('error', 'Kesepakatan tidak valid untuk dievaluasi.');
+            return $this->redirectWithError(null, 'Kesepakatan tidak valid untuk dievaluasi.');
         }
 
         if ($this->evaluations->given($agreementModel->id, $user->id)) {
-            return redirect()
-                ->route('kandidat.kesepakatan.evaluasi.create', $agreementModel->id)
-                ->with('error', 'Evaluasi untuk kesepakatan ini sudah dikirim dan tidak dapat diubah atau dihapus.');
+            return $this->redirectWithError(
+                $agreementModel->id,
+                'Evaluasi untuk kesepakatan ini sudah dikirim dan tidak dapat diubah atau dihapus.'
+            );
         }
 
         $validated = $request->validate([
@@ -138,5 +135,14 @@ class UmkmEvaluationController extends Controller
             'project_title' => $project?->title ?? 'Proyek Kesepakatan',
             'code' => 'KSP-'.$agreement->id,
         ];
+    }
+
+    private function redirectWithError(?int $agreementId, string $message): RedirectResponse
+    {
+        $redirect = $agreementId !== null
+            ? redirect()->route('kandidat.kesepakatan.evaluasi.create', $agreementId)
+            : redirect()->route('kandidat.evaluasi.index');
+
+        return $redirect->with('error', $message);
     }
 }

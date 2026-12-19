@@ -26,8 +26,7 @@ class TC_PBI1_006_Test extends DuskTestCase
         // Ambil nilai backing value yang valid dari enum App\Enums\VerificationStatus
         $verifiedValue = 'verified';
         if (enum_exists(VerificationStatus::class)) {
-            $cases = VerificationStatus::cases();
-            foreach ($cases as $case) {
+            foreach (VerificationStatus::cases() as $case) {
                 $val = $case instanceof \BackedEnum ? $case->value : $case->name;
                 $haystack = strtolower($case->name . ' ' . $val);
                 if (str_contains($haystack, 'verif') || str_contains($haystack, 'approv')) {
@@ -81,11 +80,15 @@ class TC_PBI1_006_Test extends DuskTestCase
                 ->waitFor('input[name="city"]')
                 ->clear('city')
                 ->type('city', 'Kota Bandung')
+                ->waitFor('input[name="address"]')
                 ->clear('address')
                 ->type('address', 'Jl. Dipatiukur No. 10')
+                ->waitFor('textarea[name="description"], input[name="description"]')
                 ->clear('description')
                 ->type('description', 'Pembaruan deskripsi usaha non-legalitas')
+                ->waitForLocation('/umkm/profil')
                 ->press('Simpan Perubahan')
+                ->waitForText('Terverifikasi')
                 ->assertPathIs('/umkm/profil')
                 ->assertSee('Terverifikasi')
                 ->assertDontSee('Status verifikasi kembali menjadi Menunggu Pemeriksaan.');
