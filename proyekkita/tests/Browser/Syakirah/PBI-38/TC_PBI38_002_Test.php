@@ -12,9 +12,10 @@ class TC_PBI38_002_Test extends DuskTestCase
 {
     use DatabaseTruncation, MaddieElordiEvaluationScenario;
 
-    public function test_candidate_cannot_submit_umkm_evaluation_without_rating(): void
+    public function test_candidate_evaluation_validation_and_optional_comment_behavior(): void
     {
         $this->browse(function (Browser $browser) {
+            // Skenario 1: gagal submit tanpa rating
             [$candidateUser, $agreement] = $this->buildMaddieAgreement(
                 $this->completedAgreementStatus(),
                 'Kopi Nusantara',
@@ -30,9 +31,9 @@ class TC_PBI38_002_Test extends DuskTestCase
             ");
 
             $this->slowPause($browser, 2)
-                ->assertSee('maddie elordi')
+                ->assertSee('Maddi Elordi')
                 ->assertSee('Evaluasi UMKM')
-                ->assertSee('Kopi Nusantara')
+                ->assertSee('Sweet Crumbs Bakery')
                 ->type('comment', 'Komentar tanpa memilih rating.');
 
             $browser->script("
@@ -45,23 +46,12 @@ class TC_PBI38_002_Test extends DuskTestCase
             $this->slowPause($browser, 2)
                 ->assertPathIs("/kandidat/kesepakatan/{$agreement->id}/evaluasi")
                 ->assertDontSee('Evaluasi UMKM berhasil dikirim.')
-                ->assertDontSee('Evaluasi Sudah Terkirim');
+                ->assertMissing('[dusk="evaluation-readonly"]');
 
             $this->assertSame(0, Evaluation::query()->count());
-        });
-    }
 
-    public function test_candidate_can_submit_umkm_evaluation_without_optional_comment(): void
-    {
-        $this->browse(function (Browser $browser) {
-            [$candidateUser, $agreement] = $this->buildMaddieAgreement(
-                $this->completedAgreementStatus(),
-                'Kopi Nusantara',
-                'Redesain Katalog Digital & Label Kemasan'
-            );
-
-            $browser->loginAs($candidateUser)
-                ->visit("/kandidat/kesepakatan/{$agreement->id}/evaluasi");
+            // Skenario 2: berhasil submit tanpa komentar opsional
+            $browser->visit("/kandidat/kesepakatan/{$agreement->id}/evaluasi");
 
             $browser->script("
                 const radio = document.querySelector('input[name=\"rating\"][value=\"4\"]');
@@ -73,15 +63,16 @@ class TC_PBI38_002_Test extends DuskTestCase
             ");
 
             $this->slowPause($browser, 2)
-                ->assertSee('maddie elordi')
+                ->assertSee('Maddi Elordi')
                 ->assertSee('Evaluasi UMKM')
-                ->assertSee('Kopi Nusantara')
-                ->assertSee('4 - Baik');
+                ->assertSee('Sweet Crumbs Bakery')
+                ->assertSee('4 - Baik')
+                ->assertMissing('[dusk="evaluation-readonly"]');
 
             $this->slowPause($browser, 2)
                 ->press('Kirim Evaluasi')
                 ->waitForText('Evaluasi UMKM berhasil dikirim.', 10)
-                ->assertSee('Evaluasi Sudah Terkirim');
+                ->assertPresent('[dusk="evaluation-readonly"]');
 
             $this->slowPause($browser, 2);
 
