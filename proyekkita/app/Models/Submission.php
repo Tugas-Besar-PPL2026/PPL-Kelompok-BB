@@ -6,6 +6,7 @@ use App\Enums\SubmissionStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\SubmissionReviewMessages;
 
 /**
  * Model untuk tabel submissions.
@@ -51,8 +52,42 @@ class Submission extends Model
     /** [PBI-31] Nama berkas hasil pekerjaan, atau null kalau versi ini tanpa berkas. */
     public function fileName(): ?string
     {
-        return filled($this->file_path) ? basename((string) $this->file_path) : null;
+        return filled($this->file_path)
+            ? basename((string) $this->file_path)
+            : null;
     }
+
+    /**
+     * [PBI-32] Menentukan apakah versi ini masih menunggu tinjauan UMKM.
+     */
+    public function isAwaitingReview(): bool
+    {
+        return $this->status === SubmissionStatus::Submitted;
+    }
+
+    /**
+ * [PBI-32] Menghasilkan alasan jika submission tidak dapat ditinjau.
+ */
+
+    
+public function reviewBlockReason(): ?string
+{
+    return match ($this->status) {
+        SubmissionStatus::Submitted => null,
+
+        SubmissionStatus::Approved => str_replace(
+            ':version',
+            (string) $this->version_number,
+            SubmissionReviewMessages::MSG_ALREADY_APPROVED
+        ),
+
+        SubmissionStatus::RevisionRequested => str_replace(
+            ':version',
+            (string) $this->version_number,
+            SubmissionReviewMessages::MSG_WAITING_REVISION
+        ),
+    };
+}
 
     /** [PBI-32 / PBI-33] Catatan UMKM: catatan revisi terbaru, atau catatan persetujuan. Null kalau kosong. */
     public function note(): ?string
