@@ -16,13 +16,12 @@ class PBI36TestCase5Test extends DuskTestCase
         $this->data = $this->siapkanData();
     }
 
-    public function test_tc_pbi36_005a_tidak_bisa_lapor_ulang_setelah_dilaporkan(): void
+    public function test_tc_pbi36_005_tolak_pelaporan_berulang(): void
     {
+        // Sudah dilaporkan -> tidak bisa lapor ulang
         $this->cekLaporUlangDitolak(self::STATUS_DILAPORKAN, 'Laporan pertama');
-    }
 
-    public function test_tc_pbi36_005b_tidak_bisa_lapor_setelah_dikonfirmasi(): void
-    {
+        // Sudah dikonfirmasi -> tidak bisa dilaporkan
         $this->cekLaporUlangDitolak(self::STATUS_DIKONFIRMASI, null);
     }
 }
