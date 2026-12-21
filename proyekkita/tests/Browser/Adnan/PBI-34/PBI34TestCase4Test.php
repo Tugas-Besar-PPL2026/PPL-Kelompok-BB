@@ -35,6 +35,8 @@ class PBI34TestCase4Test extends DuskTestCase
             $this->submitFormPembayaranTermin($browser)
                 ->assertPathIs("/umkm/kesepakatan/{$agreementId}/pembayaran")
                 ->assertDontSee('beserta bukti transfer berhasil dicatat.')
+                ->assertSee('Tanggal transfer wajib diisi.')
+                ->assertSee('Bukti transfer wajib diunggah.')
                 ->assertSee('Belum Dibayar');
 
             $this->keluar($browser);
