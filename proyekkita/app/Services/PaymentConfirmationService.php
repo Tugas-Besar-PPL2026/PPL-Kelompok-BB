@@ -119,28 +119,32 @@ class PaymentConfirmationService
     /** Menandai kesepakatan Selesai bila syaratnya lengkap. Aman dipanggil berulang. */
     public function completeIfFulfilled(Agreement $agreement): bool
     {
-        if ($agreement->status !== AgreementStatus::Active) {
-            return false;
-        }
-
-        $latest = Submission::query()->where('agreement_id', $agreement->id)->orderByDesc('version_number')->first();
-
-        if ($latest?->status !== SubmissionStatus::Approved) {
-            return false;
-        }
-
-        $termIds = $agreement->application->project->paymentTerms()->pluck('id');
-        $confirmed = $agreement->payments()
-            ->where('status', PaymentStatus::Confirmed->value)
-            ->whereIn('payment_term_id', $termIds)
-            ->count();
-
-        if ($termIds->isEmpty() || $confirmed < $termIds->count()) {
+        if ($agreement->status !== AgreementStatus::Active
+            || ! $this->latestSubmissionApproved($agreement)
+            || ! $this->allTermsConfirmed($agreement)) {
             return false;
         }
 
         $agreement->update(['status' => AgreementStatus::Completed]);
 
         return true;
+    }
+
+    private function latestSubmissionApproved(Agreement $agreement): bool
+    {
+        $latest = Submission::query()->where('agreement_id', $agreement->id)->orderByDesc('version_number')->first();
+
+        return $latest?->status === SubmissionStatus::Approved;
+    }
+
+    private function allTermsConfirmed(Agreement $agreement): bool
+    {
+        $termIds = $agreement->application->project->paymentTerms()->pluck('id');
+        $confirmed = $agreement->payments()
+            ->where('status', PaymentStatus::Confirmed->value)
+            ->whereIn('payment_term_id', $termIds)
+            ->count();
+
+        return $termIds->isNotEmpty() && $confirmed >= $termIds->count();
     }
 }
