@@ -29,7 +29,10 @@ class PBI34TestCase1Test extends DuskTestCase
                 ->assertSeeIn('table', 'Dibayar setelah hasil pekerjaan diterima')
                 ->assertSeeIn('table', 'Rp 1.500.000')
                 ->assertSeeIn('table', 'Belum Dibayar')
-                ->assertSee('Catat Pembayaran Termin');
+                ->assertSee('Catat Pembayaran Termin')
+                ->assertSee('Total kompensasi')
+                ->assertSee('Belum dibayar')
+                ->assertSeeIn('table', '+ Catat');
 
             $this->assertNotSame(
                 '',

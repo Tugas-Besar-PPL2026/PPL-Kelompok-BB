@@ -17,6 +17,21 @@ class PaymentController extends Controller
         private readonly PaymentRecordingService $paymentRecordingService
     ) {}
 
+    /** Menu sidebar "Pembayaran": buka kesepakatan aktif terbaru milik UMKM. */
+    public function menu(): RedirectResponse
+    {
+        $agreement = Agreement::query()
+            ->whereIn('status', ['active', 'completed'])
+            ->whereHas('application.project.umkmProfile', fn ($q) => $q->where('user_id', auth()->id()))
+            ->orderByRaw("status = 'active' desc")
+            ->latest('id')
+            ->first();
+
+        return $agreement
+            ? redirect()->route('umkm.kesepakatan.pembayaran.index', $agreement)
+            : redirect()->route('umkm.kesepakatan.index');
+    }
+
     public function index(Agreement $agreement): View
     {
         // Hanya UMKM pemilik proyek yang boleh membuka halaman ini (AgreementPolicy::manage).
