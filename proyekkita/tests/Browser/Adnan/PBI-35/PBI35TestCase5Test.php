@@ -91,15 +91,18 @@ class PBI35TestCase5Test extends DuskTestCase
         );
     }
 
-    public function test_tc_pbi35_005_catatan_melebihi_batas_ditolak(): void
+    public function test_tc_pbi35_005_batas_karakter_catatan(): void
     {
         $d = $this->siapkanData();
+        $tepat = str_repeat('a', self::MAX_NOTE);
 
-        $this->browse(function (Browser $browser) use ($d) {
+        $this->browse(function (Browser $browser) use ($d, $tepat) {
             $jeda = (int) env('DUSK_JEDA', 1000);
+            $url = route(self::ROUTE_PEMBAYARAN, $d['kesepakatan']);
 
+            // Langkah 1: catatan melebihi batas (MAX + 1) -> ditolak
             $browser->loginAs($d['kandidat'])
-                ->visit(route(self::ROUTE_PEMBAYARAN, $d['kesepakatan']))
+                ->visit($url)
                 ->pause($jeda);
 
             $this->isiCatatan($browser, str_repeat('a', self::MAX_NOTE + 1));
@@ -107,22 +110,11 @@ class PBI35TestCase5Test extends DuskTestCase
             $browser->press(self::BTN_KIRIM_LAPORAN)
                 ->pause($jeda)
                 ->assertSee(self::PESAN_MAKS);
-        });
 
-        $this->assertSame(PaymentStatus::Paid, $d['pembayaran']->fresh()->status);
-    }
+            $this->assertSame(PaymentStatus::Paid, $d['pembayaran']->fresh()->status);
 
-    public function test_tc_pbi35_005_catatan_tepat_batas_diterima(): void
-    {
-        $d = $this->siapkanData();
-        $tepat = str_repeat('a', self::MAX_NOTE);
-
-        $this->browse(function (Browser $browser) use ($d, $tepat) {
-            $jeda = (int) env('DUSK_JEDA', 1000);
-
-            $browser->loginAs($d['kandidat'])
-                ->visit(route(self::ROUTE_PEMBAYARAN, $d['kesepakatan']))
-                ->pause($jeda);
+            // Langkah 2: catatan tepat di batas (MAX) -> diterima
+            $browser->visit($url)->pause($jeda);
 
             $this->isiCatatan($browser, $tepat);
 
