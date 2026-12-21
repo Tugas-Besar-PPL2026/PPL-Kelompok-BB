@@ -47,7 +47,7 @@ class TC_PBI37_001_Test extends DuskTestCase
                 ->type('@input-comment', $comment)
                 ->pause(300)
                 ->click('@btn-submit-evaluation')
-                ->assertPresent('@alert-success')
+                ->waitFor('@alert-success')
                 ->assertSee('Evaluasi kandidat berhasil dikirim.')
                 ->assertPresent('@evaluation-readonly')
                 ->assertSee("{$rating} / 5")

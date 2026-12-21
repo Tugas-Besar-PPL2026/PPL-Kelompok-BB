@@ -31,10 +31,11 @@ class TC_PBI37_003_Test extends DuskTestCase
                 ->assertSee('Evaluasi Kandidat')
                 ->assertSee('Maddie Elordi')
                 ->pause(300)
+                ->select('@input-rating', '')
                 ->type('@input-comment', 'Mencoba kirim evaluasi tanpa memilih rating.')
                 ->pause(300)
                 ->click('@btn-submit-evaluation')
-                ->assertPresent('@alert-error');
+                ->waitFor('@alert-error');
         });
 
         $this->assertDatabaseMissing('evaluations', [

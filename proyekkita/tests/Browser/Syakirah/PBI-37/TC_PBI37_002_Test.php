@@ -53,7 +53,7 @@ class TC_PBI37_002_Test extends DuskTestCase
                 $this->fail("Submit tanpa komentar ditolak dengan alert-error: {$errorText}");
             }
 
-            $browser->assertPresent('@alert-success')
+            $browser->waitFor('@alert-success')
                 ->assertSee('Evaluasi kandidat berhasil dikirim.')
                 ->assertPresent('@evaluation-readonly')
                 ->assertSee("{$rating} / 5");
