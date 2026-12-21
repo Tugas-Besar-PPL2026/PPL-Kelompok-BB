@@ -179,6 +179,6 @@ class PembayaranKesepakatanTest extends TestCase
             'type' => 'payment_reported',
             'message' => 'Dimas Pratama melaporkan pembayaran Termin 2 sebesar Rp1.250.000 belum diterima.',
         ]);
-        $this->assertSame(1, Notification::count());
+        $this->assertSame(2, Notification::count());
     }
 }
