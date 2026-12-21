@@ -83,41 +83,29 @@ class PBI35TestCase6Test extends DuskTestCase
         return compact('umkmUser', 'kandidat', 'kandidatLain', 'kesepakatan', 'pembayaran');
     }
 
-    public function test_tc_pbi35_006_guest_diarahkan_ke_login(): void
+    public function test_tc_pbi35_006_pembatasan_akses_dan_otorisasi_peran(): void
     {
         $d = $this->siapkanData();
 
         $this->browse(function (Browser $browser) use ($d) {
+            $url = route(self::ROUTE_PEMBAYARAN, $d['kesepakatan']);
+
+            // 1. Guest -> diarahkan ke login
             $browser->logout()
-                ->visit(route(self::ROUTE_PEMBAYARAN, $d['kesepakatan']))
+                ->visit($url)
                 ->assertPathIs('/login');
-        });
 
-        $this->assertSame(PaymentStatus::Paid, $d['pembayaran']->fresh()->status);
-    }
-
-    public function test_tc_pbi35_006_umkm_tidak_berwenang(): void
-    {
-        $d = $this->siapkanData();
-
-        $this->browse(function (Browser $browser) use ($d) {
+            // 2. UMKM -> 403
             $browser->loginAs($d['umkmUser'])
-                ->visit(route(self::ROUTE_PEMBAYARAN, $d['kesepakatan']))
+                ->visit($url)
                 ->assertSee('403')
                 ->assertDontSee('Konfirmasi Sudah Diterima')
                 ->assertDontSee('TRX-BCA-0112-778201');
-        });
 
-        $this->assertSame(PaymentStatus::Paid, $d['pembayaran']->fresh()->status);
-    }
-
-    public function test_tc_pbi35_006_kandidat_lain_tidak_berwenang(): void
-    {
-        $d = $this->siapkanData();
-
-        $this->browse(function (Browser $browser) use ($d) {
-            $browser->loginAs($d['kandidatLain'])
-                ->visit(route(self::ROUTE_PEMBAYARAN, $d['kesepakatan']))
+            // 3. Kandidat lain (bukan pihak kesepakatan) -> tidak berwenang
+            $browser->logout()
+                ->loginAs($d['kandidatLain'])
+                ->visit($url)
                 ->assertDontSee('Konfirmasi Sudah Diterima')
                 ->assertDontSee('TRX-BCA-0112-778201');
         });
