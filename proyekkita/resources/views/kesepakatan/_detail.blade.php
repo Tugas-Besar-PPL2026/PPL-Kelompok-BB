@@ -3,7 +3,7 @@
     Variabel: $detail (AgreementListService::detail), $role ('umkm' | 'kandidat').
     Hanya membaca data kecuali form Laporkan Progres Pekerjaan (PBI-29, kandidat-only).
     Riwayat Progres (PBI-29/30) tampil untuk kedua role, baca saja.
-    Pembayaran dan pembatalan pada mockup adalah PBI lain dan tidak dibuat di sini.
+    Tombol Pembayaran (PBI-34) dan bagian pembatalan (PBI-27/28) menautkan ke fitur PBI lain.
     [PBI-29/30] Mengambil data progresnya sendiri lewat ProgressUpdateService di bawah
     (controller PBI-26 tidak perlu tahu soal PBI-29/30).
 --}}
@@ -143,6 +143,15 @@
                 <div class="ks-btns">
                     <a href="{{ route('kandidat.kesepakatan.penyerahan.index', $agreement) }}" class="btn ob" dusk="ke-penyerahan">
                         <i data-lucide="upload" class="ic" width="16" height="16"></i>Penyerahan Hasil
+                    </a>
+                </div>
+            @endif
+
+            {{-- [PBI-34] Tombol menuju pencatatan pembayaran (UMKM) --}}
+            @if ($role === 'umkm' && in_array($status, [AgreementStatus::Active, AgreementStatus::Completed], true))
+                <div class="ks-btns">
+                    <a href="{{ route('umkm.kesepakatan.pembayaran.index', $agreement) }}" class="btn ob" dusk="ke-pembayaran">
+                        <i data-lucide="wallet" class="ic" width="16" height="16"></i>Pembayaran
                     </a>
                 </div>
             @endif

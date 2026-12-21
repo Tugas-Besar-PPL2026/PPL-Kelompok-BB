@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Pencatatan Pembayaran')
@@ -101,6 +100,15 @@
 
     .pb-card th {
         background: #f3f4f6;
+    }
+
+    .pb-card th,
+    .pb-card td:not(:nth-child(2)):not(:nth-child(6)) {
+        white-space: nowrap;
+    }
+
+    .pb-card td:nth-child(6) {
+        overflow-wrap: anywhere;
     }
 
     .pb-card label {
@@ -243,11 +251,11 @@
 
                         <td>
                             @if ($payment?->status)
-                                <span class="badge {{ $payment->status->badge() }}">
+                                <span class="bd {{ $payment->status->badge() }}">
                                     {{ $payment->status->label() }}
                                 </span>
                             @else
-                                <span class="badge grey">Belum Dibayar</span>
+                                <span class="bd grey">Belum Dibayar</span>
                             @endif
 
                             @if ($payment?->status?->value === 'reported' && $payment->candidate_note)
@@ -320,6 +328,7 @@
                     action="{{ route('umkm.kesepakatan.pembayaran.store', $agreement) }}"
                     method="POST"
                     enctype="multipart/form-data"
+                    novalidate
                 >
                     @csrf
 
@@ -380,7 +389,6 @@
                         type="text"
                         id="reference_number"
                         name="reference_number"
-                        maxlength="100"
                         value="{{ old('reference_number') }}"
                     >
 
