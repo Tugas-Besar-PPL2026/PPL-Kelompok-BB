@@ -52,7 +52,13 @@
     </div>
 
     @foreach ($menus as [$label, $icon, $routeName, $activePattern])
-        <a href="{{ Route::has($routeName) ? route($routeName) : '#' }}" class="mi {{ request()->routeIs($activePattern) ? 'on' : '' }}">
+        @php
+            $diPembayaran = request()->routeIs('umkm.kesepakatan.pembayaran.*');
+            $aktif = request()->routeIs($activePattern)
+                && ! ($diPembayaran && $routeName === 'umkm.kesepakatan.index');
+            $aktif = $aktif || ($diPembayaran && $routeName === 'umkm.pembayaran.index');
+        @endphp
+        <a href="{{ Route::has($routeName) ? route($routeName) : '#' }}" class="mi {{ $aktif ? 'on' : '' }}">
             <i data-lucide="{{ $icon }}" class="ic" width="19" height="19"></i>
             <span>{{ $label }}</span>
             @if ($routeName === 'notifikasi.index' && $navUnread > 0)

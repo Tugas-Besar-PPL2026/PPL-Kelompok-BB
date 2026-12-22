@@ -251,6 +251,7 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
         ->name('kesepakatan.evaluasi.store');
 
     // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
+    Route::get('pembayaran', [PaymentController::class, 'menu'])->name('pembayaran.index');
     Route::get('kesepakatan/{agreement}/pembayaran', [PaymentController::class, 'index'])
         ->whereNumber('agreement')
         ->name('kesepakatan.pembayaran.index');
