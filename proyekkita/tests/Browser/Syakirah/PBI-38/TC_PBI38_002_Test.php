@@ -18,7 +18,7 @@ class TC_PBI38_002_Test extends DuskTestCase
             // Skenario 1: gagal submit tanpa rating
             [$candidateUser, $agreement] = $this->buildMaddieAgreement(
                 $this->completedAgreementStatus(),
-                'Kopi Nusantara',
+                'Sweet Crumbs Bakery',
                 'Redesain Katalog Digital & Label Kemasan'
             );
 

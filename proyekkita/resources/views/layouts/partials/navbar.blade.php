@@ -1,3 +1,29 @@
+@php
+    $navUser = $authUser ?? $user ?? auth()->user();
+    $roleValue = data_get($navUser, 'role.value')
+        ?? (is_string(data_get($navUser, 'role')) ? data_get($navUser, 'role') : 'kandidat');
+
+    $navRole = $navRole
+        ?? (method_exists(data_get($navUser, 'role'), 'label')
+            ? $navUser->role->label()
+            : ($roleValue === 'umkm' ? 'UMKM' : ($roleValue === 'admin' ? 'Administrator' : 'Kandidat')));
+
+    $navName = $navName
+        ?? data_get($navUser, 'candidateProfile.full_name')
+        ?? data_get($navUser, 'umkmProfile.business_name')
+        ?? data_get($navUser, 'name')
+        ?? 'Fajar Pratama';
+
+    $navInitials = $navInitials
+        ?? (collect(explode(' ', trim($navName)))
+            ->filter()
+            ->map(fn ($part) => strtoupper(substr($part, 0, 1)))
+            ->take(2)
+            ->implode('') ?: 'FP');
+
+    $navUnread = (int) ($navUnread ?? 0);
+@endphp
+
 {{-- Navbar atas: logo, lonceng notifikasi, dan identitas pengguna yang sedang login. --}}
 <header class="top">
     <a href="{{ url('/') }}" class="logo">

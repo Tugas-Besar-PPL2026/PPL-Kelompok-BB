@@ -17,7 +17,7 @@ class TC_PBI38_001_Test extends DuskTestCase
         $this->browse(function (Browser $browser) {
             [$candidateUser, $agreement] = $this->buildMaddieAgreement(
                 $this->completedAgreementStatus(),
-                'Kopi Nusantara',
+                'Sweet Crumbs Bakery',
                 'Redesain Katalog Digital & Label Kemasan'
             );
 

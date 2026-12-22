@@ -19,7 +19,7 @@ class UmkmEvaluationController extends Controller
 
     public function index(): View
     {
-        $user = Auth::user();
+        $user = Auth::user()?->loadMissing('candidateProfile');
 
         $evaluations = Evaluation::query()
             ->with(['agreement.application.project.umkmProfile', 'reviewee'])
@@ -47,7 +47,7 @@ class UmkmEvaluationController extends Controller
 
     public function create(int $agreement): View|RedirectResponse
     {
-        $user = Auth::user();
+        $user = Auth::user()?->loadMissing('candidateProfile');
 
         $agreementModel = $this->findAuthorizedCompletedAgreement($user->id, $agreement);
 
@@ -58,8 +58,8 @@ class UmkmEvaluationController extends Controller
         }
 
         $existingEvaluation = $this->evaluations->given($agreementModel->id, $user->id);
-        $umkmStats = $this->evaluations->stats(AgreementHeader::party($agreementModel, true)['user_id']);
         $agreementViewData = $this->buildAgreementViewData($agreementModel);
+        $umkmStats = $this->resolveUmkmStats($agreementModel);
 
         return view('kandidat.evaluation.create', [
             'user' => $user,
@@ -94,7 +94,13 @@ class UmkmEvaluationController extends Controller
             'comment' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $umkmUserId = AgreementHeader::party($agreementModel, true)['user_id'];
+        $umkmUserId = $this->resolveUmkmUserId($agreementModel);
+
+        if (! $umkmUserId) {
+            return back()
+                ->withInput()
+                ->withErrors(['reviewee' => 'Data akun UMKM tujuan evaluasi tidak ditemukan.']);
+        }
 
         DB::transaction(function () use ($validated, $agreementModel, $user, $umkmUserId): void {
             Evaluation::create([
@@ -126,6 +132,56 @@ class UmkmEvaluationController extends Controller
         return $this->completedAgreementsQuery($userId)
             ->whereKey($agreementId)
             ->first();
+    }
+
+    protected function resolveUmkmUserId(Agreement $agreement): ?int
+    {
+        $partyUserId = AgreementHeader::party($agreement, true)['user_id'] ?? null;
+        if ($partyUserId) {
+            return (int) $partyUserId;
+        }
+
+        $profileUserId = $agreement->application?->project?->umkmProfile?->user_id;
+
+        return $profileUserId ? (int) $profileUserId : null;
+    }
+
+    /** @return array{average: float, count: int} */
+    protected function resolveUmkmStats(Agreement $agreement): array
+    {
+        $umkmUserId = $this->resolveUmkmUserId($agreement);
+
+        if ($umkmUserId) {
+            $serviceStats = $this->evaluations->stats($umkmUserId);
+            $count = (int) ($serviceStats['count'] ?? 0);
+
+            if ($count > 0) {
+                return [
+                    'average' => (float) ($serviceStats['average'] ?? 0),
+                    'count' => $count,
+                ];
+            }
+        }
+
+        $targetIds = collect([
+            $umkmUserId,
+            $agreement->application?->project?->umkmProfile?->id,
+            $agreement->application?->project?->umkm_profile_id,
+        ])->filter()->unique()->values()->all();
+
+        if (empty($targetIds)) {
+            return ['average' => 0.0, 'count' => 0];
+        }
+
+        $agg = Evaluation::query()
+            ->whereIn('reviewee_id', $targetIds)
+            ->selectRaw('COALESCE(AVG(rating), 0) as avg_rating, COUNT(*) as total_evaluations')
+            ->first();
+
+        return [
+            'average' => (float) ($agg?->avg_rating ?? 0),
+            'count' => (int) ($agg?->total_evaluations ?? 0),
+        ];
     }
 
     protected function buildAgreementViewData(Agreement $agreement): object
