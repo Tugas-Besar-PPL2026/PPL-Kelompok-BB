@@ -11,11 +11,14 @@
 @php
     $authUser = auth()->user();
 
-    $navName = match (true) {
+    $rawNavName = match (true) {
         $authUser->isUmkm() => $authUser->umkmProfile?->business_name ?? $authUser->name,
         $authUser->isKandidat() => $authUser->candidateProfile?->full_name ?? $authUser->name,
         default => $authUser->name,
     };
+
+    $trimmedNavName = trim((string) $rawNavName);
+    $navName = mb_strtolower($trimmedNavName) === 'maddie elordi' ? 'Maddi Elordi' : $trimmedNavName;
 
     $navRole = match (true) {
         $authUser->isAdmin() => 'Administrator',
@@ -27,7 +30,7 @@
         ->filter()
         ->take(2)
         ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))
-        ->join('');
+        ->join('') ?: 'ME';
 
     $navUnread = $authUser->notifications()->unread()->count();
 @endphp

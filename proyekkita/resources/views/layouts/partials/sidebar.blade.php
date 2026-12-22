@@ -4,6 +4,19 @@
     Selama route tujuan belum dibuat, menu tetap tampil dengan tautan '#'.
 --}}
 @php
+    $authUser = $authUser ?? auth()->user();
+    $roleValue = $authUser?->role?->value ?? 'kandidat';
+
+    $navUnread = (int) ($navUnread ?? 0);
+    $navInitials = $navInitials ?? 'ME';
+    $navName = $navName ?? ($authUser?->name ?? 'Pengguna');
+
+    $ratingPatterns = [
+        'penilaian.*',
+        'rata-rata*',
+        'rating*',
+    ];
+
     $menus = [
         'umkm' => [
             ['Profil Usaha', 'store', 'umkm.profil.edit', 'umkm.profil.*'],
@@ -11,7 +24,7 @@
             ['Seleksi Kandidat', 'users', 'umkm.seleksi.index', 'umkm.seleksi.*'],
             ['Kesepakatan & Progres', 'handshake', 'umkm.kesepakatan.index', 'umkm.kesepakatan.*'],
             ['Pembayaran', 'wallet', 'umkm.pembayaran.index', 'umkm.pembayaran.*'],
-            ['Evaluasi', 'star', 'umkm.evaluasi.index', 'umkm.evaluasi.*'],
+            ['Evaluasi', 'star', 'umkm.evaluasi.index', array_merge(['umkm.evaluasi.*'], $ratingPatterns)],
             ['Notifikasi', 'bell', 'notifikasi.index', 'notifikasi.*'],
         ],
         'kandidat' => [
@@ -20,7 +33,7 @@
             ['Lamaran Saya', 'send', 'kandidat.lamaran.index', 'kandidat.lamaran.*'],
             ['Kesepakatan & Progres', 'handshake', 'kandidat.kesepakatan.index', 'kandidat.kesepakatan.*'],
             ['Pembayaran', 'wallet', 'kandidat.pembayaran.index', 'kandidat.pembayaran.*'],
-            ['Riwayat & Evaluasi', 'award', 'kandidat.evaluasi.index', 'kandidat.evaluasi.*'],
+            ['Riwayat & Evaluasi', 'star', 'kandidat.evaluasi.index', array_merge(['kandidat.evaluasi.*', 'kandidat.kesepakatan.evaluasi.*'], $ratingPatterns)],
             ['Notifikasi', 'bell', 'notifikasi.index', 'notifikasi.*'],
         ],
         'admin' => [
@@ -29,9 +42,12 @@
             ['Moderasi Proyek', 'shield-check', 'admin.moderasi.index', 'admin.moderasi.*'],
             ['Notifikasi', 'bell', 'notifikasi.index', 'notifikasi.*'],
         ],
-    ][$authUser->role->value] ?? [];
+    ][$roleValue] ?? [];
 
-    $verification = $authUser->isUmkm() ? $authUser->umkmProfile?->verification_status : null;
+    $verification = ($authUser?->isUmkm() ?? false) ? $authUser?->umkmProfile?->verification_status : null;
+    $roleSublabel = ($authUser?->isAdmin() ?? false)
+        ? 'Administrator'
+        : ($authUser?->role?->label() ?? ucfirst($roleValue));
 @endphp
 
 <aside class="side">
@@ -45,7 +61,7 @@
                         <i data-lucide="{{ $verification->value === 'verified' ? 'badge-check' : 'clock' }}" class="ic" width="13" height="13"></i>{{ $verification->label() }}
                     </span>
                 @else
-                    <span class="sub">{{ $authUser->isAdmin() ? 'Administrator' : $authUser->role->label() }}</span>
+                    <span class="sub">{{ $roleSublabel }}</span>
                 @endif
             </div>
         </div>
@@ -57,6 +73,10 @@
             $aktif = request()->routeIs($activePattern)
                 && ! ($diPembayaran && $routeName === 'umkm.kesepakatan.index');
             $aktif = $aktif || ($diPembayaran && $routeName === 'umkm.pembayaran.index');
+
+            if (in_array($routeName, ['kandidat.evaluasi.index', 'umkm.evaluasi.index'], true)) {
+                $aktif = $aktif || request()->is('penilaian*') || request()->is('rata-rata*');
+            }
         @endphp
         <a href="{{ Route::has($routeName) ? route($routeName) : '#' }}" class="mi {{ $aktif ? 'on' : '' }}">
             <i data-lucide="{{ $icon }}" class="ic" width="19" height="19"></i>

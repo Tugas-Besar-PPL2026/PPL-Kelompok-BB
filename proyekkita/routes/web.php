@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Http\Controllers\AgreementCancellationController;
 use App\Http\Controllers\AgreementComposeController;
 use App\Http\Controllers\AgreementController;
@@ -10,7 +11,6 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CandidateApplicationController;
 use App\Http\Controllers\CandidateEvaluationController;
 use App\Http\Controllers\CandidateExperienceController;
-use App\Http\Controllers\CandidateHistoryController;
 use App\Http\Controllers\CandidatePaymentController;
 use App\Http\Controllers\CandidatePortfolioController;
 use App\Http\Controllers\CandidateProfileController;
@@ -27,15 +27,39 @@ use App\Http\Controllers\ProjectDiscoveryController;
 use App\Http\Controllers\ProjectModerationController;
 use App\Http\Controllers\ProjectMonitoringController;
 use App\Http\Controllers\PublishedProjectController;
+use App\Http\Controllers\RatingSummaryController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionReviewController;
 use App\Http\Controllers\UmkmEvaluationController;
 use App\Http\Controllers\UmkmVerificationController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// [FR-01] Halaman publik khusus tamu: landing, masuk, dan registrasi.
+// Entry point: jika sudah login (kandidat/umkm) langsung ke PBI-40; tamu/setelah logout ke landing.
+Route::get('/', function (Request $request) {
+    $user = $request->user();
+    if ($user) {
+        $role = $user->role ?? null;
+        $roleValue = strtolower(
+            $role instanceof \BackedEnum ? (string) $role->value : (string) $role
+        );
+
+        $controller = app(RatingSummaryController::class);
+
+        if ($roleValue === 'umkm' || $role === UserRole::Umkm) {
+            return $controller->umkmIndex($request);
+        }
+
+        if ($roleValue === 'kandidat' || $role === UserRole::Kandidat) {
+            return $controller->candidateIndex($request);
+        }
+    }
+
+    return view('landing');
+})->name('landing');
+
+// [FR-01] Halaman publik khusus tamu: masuk dan registrasi.
 Route::middleware('guest')->group(function () {
-    Route::get('/', fn () => view('landing'))->name('landing');
     // PBI-44: Login
     Route::get('login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('login', [AuthController::class, 'login'])->name('login.attempt');
@@ -175,7 +199,7 @@ Route::middleware(['auth', 'role:kandidat'])->prefix('kandidat')->name('kandidat
         ->name('kesepakatan.evaluasi.store');
 
     // PBI-39 / PBI-40: kandidat melihat riwayat pengalaman kerja, rata-rata penilaian, dan evaluasi yang ia berikan ke UMKM
-    Route::get('riwayat', [CandidateHistoryController::class, 'index'])->name('riwayat.index');
+    Route::get('riwayat', [RatingSummaryController::class, 'candidateIndex'])->name('riwayat.index');
 });
 
 // Middleware untuk UMKM
@@ -249,6 +273,9 @@ Route::middleware(['auth', 'role:umkm'])->prefix('umkm')->name('umkm.')->group(f
     Route::post('kesepakatan/{agreement}/evaluasi-kandidat', [CandidateEvaluationController::class, 'store'])
         ->whereNumber('agreement')
         ->name('kesepakatan.evaluasi.store');
+
+    // PBI-40: UMKM melihat rata-rata penilaian dan evaluasi yang diterima dari kandidat
+    Route::get('riwayat', [RatingSummaryController::class, 'umkmIndex'])->name('riwayat.index');
 
     // PBI-34: UMKM mencatat pembayaran termin beserta bukti transfer
     Route::get('pembayaran', [PaymentController::class, 'menu'])->name('pembayaran.index');
