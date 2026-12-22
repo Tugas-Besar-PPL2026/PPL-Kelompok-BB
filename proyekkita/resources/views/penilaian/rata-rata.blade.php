@@ -8,8 +8,8 @@
         : 'Rekam jejak proyek yang telah Anda selesaikan beserta penilaian dari UMKM.';
 
     $summaryData = $summary ?? [];
-    $avgRating = (float) ($summaryData['average_rating'] ?? 0);
-    $totalEvaluations = (int) ($summaryData['total_evaluations'] ?? 0);
+    $avgRating = (float) ($summaryData['average_rating'] ?? $summaryData['avg_rating'] ?? 0);
+    $totalEvaluations = (int) ($summaryData['total_evaluations'] ?? $summaryData['total_count'] ?? 0);
     $completedCount = (int) ($summaryData['completed_projects'] ?? 0);
     $latestLabel = $summaryData['latest_label'] ?? '-';
     $latestSub = $summaryData['latest_sub'] ?? ($isUmkm ? 'Belum ada evaluasi diterima' : 'Belum ada proyek selesai');
@@ -39,19 +39,28 @@
         <div class="pbi40-stats">
             <div class="pbi40-stat">
                 <div class="pbi40-stat-label">Rata-rata penilaian</div>
-                <div class="pbi40-stat-row">
-                    <span class="pbi40-stat-val">{{ number_format($avgRating, 1, ',', '.') }}</span>
-                    <span class="pbi40-stars" aria-label="Rating {{ number_format($avgRating, 1) }} dari 5">
-                        @for ($i = 1; $i <= 5; $i++)
-                            <svg class="pbi40-star {{ $i <= $starsRounded ? 'on' : '' }}" viewBox="0 0 24 24">
-                                <path d="M12 2.75l2.86 5.8 6.4.93-4.63 4.51 1.09 6.37L12 17.34l-5.72 3.01 1.09-6.37-4.63-4.51 6.4-.93L12 2.75z" />
-                            </svg>
-                        @endfor
-                    </span>
-                </div>
-                <div class="pbi40-stat-sub">
-                    {{ $isUmkm ? "dari {$totalEvaluations} evaluasi kandidat" : "dari {$totalEvaluations} evaluasi UMKM" }}
-                </div>
+                @if ($totalEvaluations > 0)
+                    <div class="pbi40-stat-row">
+                        <span class="pbi40-stat-val">{{ number_format($avgRating, 1, ',', '.') }}</span>
+                        <span class="pbi40-stars" aria-label="Rating {{ number_format($avgRating, 1) }} dari 5">
+                            @for ($i = 1; $i <= 5; $i++)
+                                <svg class="pbi40-star {{ $i <= $starsRounded ? 'on' : '' }}" viewBox="0 0 24 24">
+                                    <path d="M12 2.75l2.86 5.8 6.4.93-4.63 4.51 1.09 6.37L12 17.34l-5.72 3.01 1.09-6.37-4.63-4.51 6.4-.93L12 2.75z" />
+                                </svg>
+                            @endfor
+                        </span>
+                    </div>
+                    <div class="pbi40-stat-sub">
+                        {{ $isUmkm ? "dari {$totalEvaluations} evaluasi kandidat" : "dari {$totalEvaluations} evaluasi UMKM" }}
+                    </div>
+                @else
+                    <div class="pbi40-stat-row">
+                        <span class="pbi40-stat-val muted">Belum ada penilaian</span>
+                    </div>
+                    <div class="pbi40-stat-sub">
+                        {{ $isUmkm ? 'Belum ada evaluasi kandidat' : 'Belum ada evaluasi UMKM' }}
+                    </div>
+                @endif
             </div>
 
             <div class="pbi40-stat">

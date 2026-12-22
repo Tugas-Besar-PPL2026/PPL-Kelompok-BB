@@ -194,6 +194,10 @@
                         $period = $agreement->period ?? '10 Nov – 1 Des 2026';
                         $rating = isset($agreement->rating) ? (int) $agreement->rating : 5;
                         $comment = $agreement->comment ?? 'Desain rapi dan file siap cetak tanpa kendala di percetakan. Komunikatif, revisi dikerjakan cepat dan tepat sasaran.';
+                        $agreementId = $agreement->agreement_id ?? ($agreement->id ?? null);
+                        $detailUrl = ($agreementId && \Illuminate\Support\Facades\Route::has('kandidat.kesepakatan.evaluasi.create'))
+                            ? route('kandidat.kesepakatan.evaluasi.create', $agreementId)
+                            : '';
                     @endphp
                     <article class="pk40-card">
                         <div class="pk40-meta">
@@ -209,7 +213,19 @@
                         <h3 class="pk40-title">{{ $title }}</h3>
                         <div class="pk40-org">{{ $umkmName }}</div>
 
-                        <div class="pk40-box">
+                        <button
+                            type="button"
+                            class="pk40-box pk40-box-btn"
+                            data-eval-trigger
+                            data-direction="Penilaian dari UMKM"
+                            data-title="{{ $title }}"
+                            data-org="{{ $umkmName }}"
+                            data-period="{{ $period }}"
+                            data-rating="{{ $rating }}"
+                            data-label="penilaian dari UMKM"
+                            data-comment="{{ $comment }}"
+                            data-detail-url="{{ $detailUrl }}"
+                        >
                             <div class="pk40-box-head">
                                 <span class="pk40-stars sm">
                                     @for ($i = 1; $i <= 5; $i++)
@@ -220,9 +236,10 @@
                                 </span>
                                 <strong>{{ $rating }}</strong>
                                 <span>&middot; penilaian dari UMKM</span>
+                                <span class="pk40-box-hint">Lihat detail</span>
                             </div>
                             <p class="pk40-quote">&ldquo;{{ $comment }}&rdquo;</p>
-                        </div>
+                        </button>
                     </article>
                 @empty
                     <div class="pk40-empty">Tidak ada riwayat proyek yang selesai.</div>
@@ -247,6 +264,11 @@
                             ?? 'Proyek Kesepakatan';
                         $period = $eval->period ?? '10 Nov – 1 Des 2026';
                         $rating = (int) ($eval->rating ?? 5);
+                        $comment = $eval->comment ?: '-';
+                        $agreementId = $eval->agreement_id ?? data_get($eval, 'agreement_id');
+                        $detailUrl = ($agreementId && \Illuminate\Support\Facades\Route::has('kandidat.kesepakatan.evaluasi.create'))
+                            ? route('kandidat.kesepakatan.evaluasi.create', $agreementId)
+                            : '';
                     @endphp
                     <article class="pk40-card">
                         <div class="pk40-meta">
@@ -257,7 +279,19 @@
                         <h3 class="pk40-title">{{ $title }}</h3>
                         <div class="pk40-org">{{ $evalUmkm }}</div>
 
-                        <div class="pk40-box">
+                        <button
+                            type="button"
+                            class="pk40-box pk40-box-btn"
+                            data-eval-trigger
+                            data-direction="Evaluasi yang Saya Berikan"
+                            data-title="{{ $title }}"
+                            data-org="{{ $evalUmkm }}"
+                            data-period="{{ $period }}"
+                            data-rating="{{ $rating }}"
+                            data-label="evaluasi yang Anda berikan"
+                            data-comment="{{ $comment }}"
+                            data-detail-url="{{ $detailUrl }}"
+                        >
                             <div class="pk40-box-head">
                                 <span class="pk40-stars sm">
                                     @for ($i = 1; $i <= 5; $i++)
@@ -268,13 +302,41 @@
                                 </span>
                                 <strong>{{ $rating }}</strong>
                                 <span>&middot; evaluasi yang Anda berikan</span>
+                                <span class="pk40-box-hint">Lihat detail</span>
                             </div>
-                            <p class="pk40-quote">&ldquo;{{ $eval->comment ?: '-' }}&rdquo;</p>
-                        </div>
+                            <p class="pk40-quote">&ldquo;{{ $comment }}&rdquo;</p>
+                        </button>
                     </article>
                 @empty
                     <div class="pk40-empty">Belum ada evaluasi UMKM yang dikirimkan.</div>
                 @endforelse
+            </div>
+        </div>
+    </div>
+
+    <div id="pk40EvalModal" class="pk40-modal" hidden aria-modal="true" role="dialog" aria-labelledby="pk40ModalTitle">
+        <div class="pk40-modal-card">
+            <div class="pk40-modal-head">
+                <div>
+                    <div id="pk40ModalDirection" class="pk40-modal-dir"></div>
+                    <h3 id="pk40ModalTitle" class="pk40-modal-title"></h3>
+                    <div id="pk40ModalMeta" class="pk40-modal-meta"></div>
+                </div>
+                <button type="button" class="pk40-modal-close" data-eval-close aria-label="Tutup">&times;</button>
+            </div>
+
+            <div class="pk40-modal-body">
+                <div class="pk40-modal-rating">
+                    <span id="pk40ModalStars" class="pk40-modal-stars" aria-hidden="true"></span>
+                    <strong id="pk40ModalScore"></strong>
+                    <span id="pk40ModalLabel"></span>
+                </div>
+                <p id="pk40ModalComment" class="pk40-modal-comment"></p>
+            </div>
+
+            <div class="pk40-modal-foot">
+                <a id="pk40ModalLink" href="#" class="pk40-modal-link" hidden>Buka Halaman Evaluasi</a>
+                <button type="button" class="pk40-modal-btn" data-eval-close>Tutup</button>
             </div>
         </div>
     </div>
@@ -335,14 +397,55 @@
         margin-top: 12px; background: #f8fafc; border: 1px solid #eef2f6;
         border-radius: 10px; padding: 12px 14px;
     }
-    .pk40-box-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #64748b; }
+    .pk40-box-btn {
+        display: block; width: 100%; text-align: left; cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .pk40-box-btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .pk40-box-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    .pk40-box-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #64748b; flex-wrap: wrap; }
     .pk40-box-head strong { color: #0f172a; }
+    .pk40-box-hint { margin-left: auto; font-size: 11.5px; font-weight: 600; color: #2563eb; }
     .pk40-quote { margin: 6px 0 0; font-size: 13px; color: #334155; }
 
     .pk40-empty {
         background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
         padding: 28px; text-align: center; color: #64748b; font-size: 13.5px;
     }
+
+    .pk40-modal {
+        position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+        padding: 16px; background: rgba(15, 23, 42, 0.45);
+    }
+    .pk40-modal[hidden] { display: none; }
+    .pk40-modal-card {
+        width: 100%; max-width: 520px; background: #fff; border-radius: 14px;
+        border: 1px solid #e5e7eb; padding: 20px 22px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+    }
+    .pk40-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .pk40-modal-dir { font-size: 11.5px; font-weight: 700; color: #2563eb; text-transform: uppercase; letter-spacing: 0.04em; }
+    .pk40-modal-title { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: #0f172a; }
+    .pk40-modal-meta { margin-top: 3px; font-size: 12.5px; color: #64748b; }
+    .pk40-modal-close {
+        appearance: none; border: 0; background: transparent; color: #64748b;
+        font-size: 22px; line-height: 1; padding: 2px 6px; border-radius: 6px; cursor: pointer;
+    }
+    .pk40-modal-close:hover { background: #f1f5f9; color: #0f172a; }
+    .pk40-modal-body { margin-top: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
+    .pk40-modal-rating { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; }
+    .pk40-modal-stars { color: #f59e0b; letter-spacing: 1px; font-size: 14px; }
+    .pk40-modal-comment { margin: 10px 0 0; font-size: 13.5px; color: #1e293b; line-height: 1.55; white-space: pre-line; }
+    .pk40-modal-foot { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+    .pk40-modal-link {
+        display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 8px;
+        background: #0f172a; color: #fff; font-size: 12.5px; font-weight: 600; text-decoration: none;
+    }
+    .pk40-modal-link[hidden] { display: none; }
+    .pk40-modal-btn {
+        appearance: none; border: 1px solid #cbd5e1; background: #fff; color: #334155;
+        font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    }
+    .pk40-modal-btn:hover { background: #f8fafc; }
 
     @media (max-width: 820px) {
         .pk40-head { flex-direction: column; align-items: stretch; }
@@ -362,6 +465,64 @@
                 tabs.forEach((t) => t.classList.toggle('is-active', t.dataset.tab === key));
                 panels.forEach((p) => p.classList.toggle('is-active', p.dataset.panel === key));
             });
+        });
+
+        const modal = document.getElementById('pk40EvalModal');
+        if (!modal) return;
+
+        const dirEl = document.getElementById('pk40ModalDirection');
+        const titleEl = document.getElementById('pk40ModalTitle');
+        const metaEl = document.getElementById('pk40ModalMeta');
+        const starsEl = document.getElementById('pk40ModalStars');
+        const scoreEl = document.getElementById('pk40ModalScore');
+        const labelEl = document.getElementById('pk40ModalLabel');
+        const commentEl = document.getElementById('pk40ModalComment');
+        const linkEl = document.getElementById('pk40ModalLink');
+        let lastTrigger = null;
+
+        const closeModal = () => {
+            modal.hidden = true;
+            if (lastTrigger) {
+                lastTrigger.focus();
+                lastTrigger = null;
+            }
+        };
+
+        document.addEventListener('click', (e) => {
+            const trigger = e.target.closest('[data-eval-trigger]');
+            if (trigger) {
+                const rating = Math.max(0, Math.min(5, Number(trigger.dataset.rating || 0)));
+                const detailUrl = trigger.dataset.detailUrl || '';
+
+                lastTrigger = trigger;
+                dirEl.textContent = trigger.dataset.direction || 'Detail Penilaian';
+                titleEl.textContent = trigger.dataset.title || 'Proyek';
+                metaEl.textContent = `${trigger.dataset.org || '-'} · ${trigger.dataset.period || '-'}`;
+                starsEl.textContent = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+                scoreEl.textContent = String(rating);
+                labelEl.textContent = trigger.dataset.label ? `· ${trigger.dataset.label}` : '';
+                commentEl.textContent = trigger.dataset.comment || '-';
+
+                if (detailUrl) {
+                    linkEl.href = detailUrl;
+                    linkEl.hidden = false;
+                } else {
+                    linkEl.hidden = true;
+                }
+
+                modal.hidden = false;
+                return;
+            }
+
+            if (e.target === modal || e.target.closest('[data-eval-close]')) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !modal.hidden) {
+                closeModal();
+            }
         });
     })();
 </script>

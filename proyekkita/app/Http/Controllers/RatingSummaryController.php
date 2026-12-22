@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AgreementStatus;
+use App\Models\Agreement;
 use App\Models\Evaluation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -17,10 +19,12 @@ class RatingSummaryController extends Controller
 
         return view('penilaian.rata-rata', [
             'role' => 'kandidat',
+            'summary' => $data['summary'],
             'stats' => $data['stats'],
             'histories' => $data['histories'],
+            'projectHistory' => $data['histories'],
             'givenEvaluations' => $data['givenEvaluations'],
-            'receivedEvaluations' => collect(),
+            'receivedEvaluations' => $data['histories'],
             'breakdown' => $data['breakdown'],
         ]);
     }
@@ -32,8 +36,10 @@ class RatingSummaryController extends Controller
 
         return view('penilaian.rata-rata', [
             'role' => 'umkm',
+            'summary' => $data['summary'],
             'stats' => $data['stats'],
             'histories' => collect(),
+            'projectHistory' => collect(),
             'givenEvaluations' => collect(),
             'receivedEvaluations' => $data['receivedEvaluations'],
             'breakdown' => $data['breakdown'],
@@ -50,12 +56,12 @@ class RatingSummaryController extends Controller
                 return false;
             }
 
-            $candidateUserId = data_get($eval, 'agreement.application.candidateProfile.user_id')
-                ?? data_get($eval, 'agreement.candidateProfile.user_id')
-                ?? data_get($eval, 'candidateProfile.user_id')
-                ?? data_get($eval, 'reviewee_id')
+            $candidateUserId = data_get($eval, 'reviewee_id')
                 ?? data_get($eval, 'evaluated_user_id')
-                ?? data_get($eval, 'target_user_id');
+                ?? data_get($eval, 'target_user_id')
+                ?? data_get($eval, 'agreement.application.candidateProfile.user_id')
+                ?? data_get($eval, 'agreement.candidateProfile.user_id')
+                ?? data_get($eval, 'candidateProfile.user_id');
 
             return (int) $candidateUserId === $userId;
         })->values();
@@ -74,8 +80,16 @@ class RatingSummaryController extends Controller
         $count = $received->count();
         $avg = $ratings->isNotEmpty() ? round($ratings->avg(), 1) : null;
         $latest = $histories->first();
+        $completedProjects = $this->countCompletedCandidateAgreements($userId, $count);
 
         return [
+            'summary' => [
+                'average_rating' => $avg ?? 0.0,
+                'total_evaluations' => $count,
+                'completed_projects' => $completedProjects,
+                'latest_label' => $latest['period'] ?? '-',
+                'latest_sub' => $latest['project_title'] ?? 'Belum ada proyek selesai',
+            ],
             'stats' => [
                 'has_ratings' => $count > 0 && $avg !== null,
                 'average_rating' => $avg ?? 0.0,
@@ -83,7 +97,7 @@ class RatingSummaryController extends Controller
                 'total_count' => $count,
                 'given_count' => $givenMapped->count(),
                 'latest_period' => $latest['period'] ?? '-',
-                'latest_title' => $latest['title'] ?? 'Belum ada proyek selesai',
+                'latest_title' => $latest['project_title'] ?? 'Belum ada proyek selesai',
             ],
             'histories' => $histories,
             'givenEvaluations' => $givenMapped,
@@ -101,12 +115,12 @@ class RatingSummaryController extends Controller
                 return false;
             }
 
-            $umkmUserId = data_get($eval, 'agreement.application.project.umkmProfile.user_id')
-                ?? data_get($eval, 'agreement.project.umkmProfile.user_id')
-                ?? data_get($eval, 'umkmProfile.user_id')
-                ?? data_get($eval, 'reviewee_id')
+            $umkmUserId = data_get($eval, 'reviewee_id')
                 ?? data_get($eval, 'evaluated_user_id')
-                ?? data_get($eval, 'target_user_id');
+                ?? data_get($eval, 'target_user_id')
+                ?? data_get($eval, 'agreement.application.project.umkmProfile.user_id')
+                ?? data_get($eval, 'agreement.project.umkmProfile.user_id')
+                ?? data_get($eval, 'umkmProfile.user_id');
 
             return (int) $umkmUserId === $userId;
         })->values();
@@ -122,17 +136,44 @@ class RatingSummaryController extends Controller
         $latest = $mapped->first();
 
         return [
+            'summary' => [
+                'average_rating' => $avg ?? 0.0,
+                'total_evaluations' => $count,
+                'completed_projects' => $count,
+                'latest_label' => $latest['period'] ?? '-',
+                'latest_sub' => $latest['project_title'] ?? 'Belum ada evaluasi diterima',
+            ],
             'stats' => [
                 'has_ratings' => $count > 0 && $avg !== null,
                 'average_rating' => $avg ?? 0.0,
                 'average_rating_formatted' => $avg !== null ? number_format($avg, 1, ',', '.') : null,
                 'total_count' => $count,
                 'latest_period' => $latest['period'] ?? '-',
-                'latest_title' => $latest['title'] ?? 'Belum ada evaluasi diterima',
+                'latest_title' => $latest['project_title'] ?? 'Belum ada evaluasi diterima',
             ],
             'receivedEvaluations' => $mapped,
             'breakdown' => $this->buildBreakdown($received),
         ];
+    }
+
+    private function countCompletedCandidateAgreements(int $userId, int $fallback): int
+    {
+        if (! class_exists(Agreement::class) || ! Schema::hasTable('agreements')) {
+            return $fallback;
+        }
+
+        try {
+            $statusValue = class_exists(AgreementStatus::class) && defined(AgreementStatus::class . '::Completed')
+                ? AgreementStatus::Completed->value
+                : 'completed';
+
+            return Agreement::query()
+                ->where('status', $statusValue)
+                ->whereHas('application.candidateProfile', fn ($q) => $q->where('user_id', $userId))
+                ->count();
+        } catch (\Throwable) {
+            return $fallback;
+        }
     }
 
     private function mapEvaluationItem($eval, string $counterpartType, string $status): array
@@ -153,25 +194,29 @@ class RatingSummaryController extends Controller
             ?? data_get($eval, 'review')
             ?? data_get($eval, 'notes');
 
+        $reviewerName = data_get($eval, 'reviewer.name') ?? 'Pengguna';
+        $umkmName = data_get($eval, 'agreement.application.project.umkmProfile.business_name')
+            ?? data_get($eval, 'agreement.project.umkmProfile.business_name')
+            ?? data_get($eval, 'agreement.umkm_name')
+            ?? 'UMKM Mitra';
+
+        $candidateName = data_get($eval, 'agreement.application.candidateProfile.full_name')
+            ?? data_get($eval, 'agreement.application.candidateProfile.user.name')
+            ?? data_get($eval, 'reviewer.name')
+            ?? 'Kandidat';
+
         $item = [
             'title' => $projectTitle,
+            'project_title' => $projectTitle,
             'period' => $dateLabel ?: '-',
+            'created_at_label' => $dateLabel ?: '-',
             'status' => $status,
             'rating' => (int) $ratingValue,
             'comment' => $commentValue,
+            'reviewer_name' => $reviewerName,
+            'umkm_name' => $umkmName,
+            'candidate_name' => $candidateName,
         ];
-
-        if ($counterpartType === 'candidate') {
-            $item['candidate_name'] = data_get($eval, 'agreement.application.candidateProfile.full_name')
-                ?? data_get($eval, 'agreement.application.candidateProfile.user.name')
-                ?? data_get($eval, 'reviewer.name')
-                ?? 'Kandidat';
-        } else {
-            $item['umkm_name'] = data_get($eval, 'agreement.application.project.umkmProfile.business_name')
-                ?? data_get($eval, 'agreement.project.umkmProfile.business_name')
-                ?? data_get($eval, 'agreement.umkm_name')
-                ?? 'UMKM Mitra';
-        }
 
         return $item;
     }
@@ -207,15 +252,34 @@ class RatingSummaryController extends Controller
             'reviewer',
             'agreement.application.project.umkmProfile',
             'agreement.application.candidateProfile.user',
+            'agreement.project.umkmProfile',
+            'agreement.candidateProfile.user',
         ];
 
         $availableRelations = array_filter($relations, function ($rel) {
-            $root = explode('.', $rel)[0];
-            return method_exists(Evaluation::class, $root);
+            $segments = explode('.', $rel);
+            $currentClass = Evaluation::class;
+
+            foreach ($segments as $segment) {
+                if (! class_exists($currentClass) || ! method_exists($currentClass, $segment)) {
+                    return false;
+                }
+                try {
+                    $reflection = new \ReflectionMethod($currentClass, $segment);
+                    $returnType = $reflection->getReturnType();
+                    if ($returnType instanceof \ReflectionNamedType) {
+                        // Biarkan eager load tetap jalan kalau relasi valid di Evaluation
+                    }
+                } catch (\Throwable) {
+                    return false;
+                }
+            }
+
+            return true;
         });
 
         if (! empty($availableRelations)) {
-            $query->with($availableRelations);
+            $query->with(array_values($availableRelations));
         }
 
         if (Schema::hasColumn('evaluations', 'created_at')) {
