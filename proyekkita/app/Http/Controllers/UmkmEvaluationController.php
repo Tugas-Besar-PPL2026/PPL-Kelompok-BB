@@ -42,6 +42,8 @@ class UmkmEvaluationController extends Controller
             'user' => $user,
             'evaluations' => $evaluations,
             'completedAgreements' => $completedAgreements,
+            'pageTitle' => 'Evaluasi UMKM',
+            'activeNav' => 'evaluasi',
         ]);
     }
 
@@ -68,6 +70,8 @@ class UmkmEvaluationController extends Controller
             'isReadOnly' => $existingEvaluation !== null,
             'averageRating' => $umkmStats['average'],
             'totalEvaluations' => $umkmStats['count'],
+            'pageTitle' => 'Evaluasi UMKM',
+            'activeNav' => 'evaluasi',
         ]);
     }
 
