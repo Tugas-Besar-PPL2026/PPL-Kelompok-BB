@@ -19,9 +19,10 @@ class TC_PBI38_004_Test extends DuskTestCase
 {
     use DatabaseTruncation, MaddieElordiEvaluationScenario;
 
-    public function test_candidate_cannot_evaluate_agreement_before_it_is_completed(): void
+    public function test_candidate_cannot_evaluate_incomplete_or_other_candidates_agreement(): void
     {
         $this->browse(function (Browser $browser) {
+            // Skenario 1: kesepakatan belum selesai
             [$candidateUser, $agreement] = $this->buildMaddieAgreement(
                 $this->incompleteAgreementStatus(),
                 'Kopi Nusantara',
@@ -37,12 +38,8 @@ class TC_PBI38_004_Test extends DuskTestCase
 
             $this->slowPause($browser, 2);
             $this->assertSame(0, Evaluation::query()->count());
-        });
-    }
 
-    public function test_candidate_cannot_evaluate_another_candidates_completed_agreement(): void
-    {
-        $this->browse(function (Browser $browser) {
+            // Skenario 2: kesepakatan selesai milik kandidat lain
             [$maddieUser] = $this->getOrCreateMaddieElordi();
 
             $otherCandidate = User::factory()->create(['role' => 'kandidat']);

@@ -6,30 +6,44 @@
         @section('title', 'Judul Halaman')
         @section('content') ...isi halaman... @endsection
 
-    Pesan session('success') dan session('error') juga ditampilkan otomatis di sini.
+    Pesan session('success'), session('warning'), dan session('error') juga ditampilkan otomatis di sini.
 --}}
 @php
-    $authUser = auth()->user();
+    $authUser = $authUser ?? $user ?? auth()->user();
 
-    $navName = match (true) {
-        $authUser->isUmkm() => $authUser->umkmProfile?->business_name ?? $authUser->name,
-        $authUser->isKandidat() => $authUser->candidateProfile?->full_name ?? $authUser->name,
-        default => $authUser->name,
+    $roleValue = data_get($authUser, 'role.value')
+        ?? (is_string(data_get($authUser, 'role')) ? data_get($authUser, 'role') : 'kandidat');
+
+    $isUmkm = method_exists($authUser, 'isUmkm') ? $authUser->isUmkm() : ($roleValue === 'umkm');
+    $isKandidat = method_exists($authUser, 'isKandidat') ? $authUser->isKandidat() : ($roleValue === 'kandidat');
+    $isAdmin = method_exists($authUser, 'isAdmin') ? $authUser->isAdmin() : ($roleValue === 'admin');
+
+    $navName = $navName ?? match (true) {
+        $isUmkm => data_get($authUser, 'umkmProfile.business_name') ?? data_get($authUser, 'name') ?? 'UMKM Mitra',
+        $isKandidat => data_get($authUser, 'candidateProfile.full_name') ?? data_get($authUser, 'name') ?? 'Fajar Pratama',
+        default => data_get($authUser, 'name') ?? 'Pengguna',
     };
 
-    $navRole = match (true) {
-        $authUser->isAdmin() => 'Administrator',
-        $authUser->isKandidat() && $authUser->candidateProfile?->university => 'Kandidat · ' . $authUser->candidateProfile->university,
-        default => $authUser->role->label(),
+    $university = data_get($authUser, 'candidateProfile.university');
+    $roleLabel = method_exists(data_get($authUser, 'role'), 'label')
+        ? $authUser->role->label()
+        : ($isUmkm ? 'UMKM' : ($isAdmin ? 'Administrator' : 'Kandidat'));
+
+    $navRole = $navRole ?? match (true) {
+        $isAdmin => 'Administrator',
+        $isKandidat && filled($university) => 'Kandidat · ' . $university,
+        default => $roleLabel,
     };
 
-    $navInitials = collect(preg_split('/\s+/', trim($navName)))
+    $navInitials = $navInitials ?? (collect(preg_split('/\s+/', trim((string) $navName)))
         ->filter()
         ->take(2)
         ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))
-        ->join('');
+        ->join('') ?: 'PK');
 
-    $navUnread = $authUser->notifications()->unread()->count();
+    $navUnread = isset($navUnread)
+        ? (int) $navUnread
+        : (method_exists($authUser, 'notifications') ? (int) $authUser->notifications()->unread()->count() : 0);
 @endphp
 <!doctype html>
 <html lang="id">
@@ -45,10 +59,21 @@
     @stack('styles')
 </head>
 <body>
-    @include('layouts.partials.navbar')
+    @include('layouts.partials.navbar', [
+        'authUser' => $authUser,
+        'navName' => $navName,
+        'navRole' => $navRole,
+        'navInitials' => $navInitials,
+        'navUnread' => $navUnread,
+    ])
 
     <div class="wrap">
-        @include('layouts.partials.sidebar')
+        @include('layouts.partials.sidebar', [
+            'authUser' => $authUser,
+            'navName' => $navName,
+            'navInitials' => $navInitials,
+            'navUnread' => $navUnread,
+        ])
 
         <main class="main">
             @if (session('success'))
@@ -68,7 +93,13 @@
     @stack('modals')
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script>lucide.createIcons();</script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        });
+    </script>
     @stack('scripts')
 </body>
 </html>
