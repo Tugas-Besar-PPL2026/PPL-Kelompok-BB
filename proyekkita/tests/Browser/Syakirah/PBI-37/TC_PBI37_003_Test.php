@@ -21,21 +21,37 @@ class TC_PBI37_003_Test extends DuskTestCase
             projectTitle: 'Redesain Katalog Digital & Label Kemasan'
         );
 
+        $this->seedOtherEvaluations($data);
+
         $umkm = $data['umkm'];
         $agreement = $data['agreement'];
 
-        $this->browse(function (Browser $browser) use ($umkm, $agreement) {
+        $comment = 'Mencoba kirim evaluasi tanpa memilih rating.';
+
+        $this->browse(function (Browser $browser) use ($umkm, $agreement, $comment) {
             $browser->loginAs($umkm)
                 ->visit("/umkm/kesepakatan/{$agreement->id}/evaluasi-kandidat")
+                ->assertSee('ProyekKita')
                 ->assertSee('Sweet Crumbs Bakery')
+                ->assertSee('Terverifikasi')
                 ->assertSee('Evaluasi Kandidat')
+                ->assertSee('Kesepakatan selesai')
                 ->assertSee('Maddie Elordi')
+                ->assertSee('Redesain Katalog Digital & Label Kemasan')
+                ->assertSee('Selesai')
+                ->assertSee('Evaluasi Kinerja Kandidat')
+                ->assertSee('Evaluasi Lainnya')
+                ->assertSee('Nadia Putri Rahma')
+                ->assertSee('Rizky Wibowo')
+                ->assertSee('Ayu Lestari')
+                ->assertSee('Opsional, ditampilkan bersama rating.')
                 ->pause(300)
                 ->select('@input-rating', '')
-                ->type('@input-comment', 'Mencoba kirim evaluasi tanpa memilih rating.')
+                ->type('@input-comment', $comment)
                 ->pause(300)
                 ->click('@btn-submit-evaluation')
-                ->waitFor('@alert-error');
+                ->waitFor('@alert-error')
+                ->assertMissing('@evaluation-readonly');
         });
 
         $this->assertDatabaseMissing('evaluations', [

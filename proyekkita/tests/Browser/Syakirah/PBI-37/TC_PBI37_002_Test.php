@@ -21,6 +21,8 @@ class TC_PBI37_002_Test extends DuskTestCase
             projectTitle: 'Redesain Katalog Digital & Label Kemasan'
         );
 
+        $this->seedOtherEvaluations($data);
+
         $umkm = $data['umkm'];
         $candidate = $data['candidate'];
         $agreement = $data['agreement'];
@@ -40,6 +42,9 @@ class TC_PBI37_002_Test extends DuskTestCase
                 ->assertSee('Selesai')
                 ->assertSee('Evaluasi Kinerja Kandidat')
                 ->assertSee('Evaluasi Lainnya')
+                ->assertSee('Nadia Putri Rahma')
+                ->assertSee('Rizky Wibowo')
+                ->assertSee('Ayu Lestari')
                 ->assertSee('Opsional, ditampilkan bersama rating.')
                 ->pause(300)
                 ->select('@input-rating', (string) $rating)
