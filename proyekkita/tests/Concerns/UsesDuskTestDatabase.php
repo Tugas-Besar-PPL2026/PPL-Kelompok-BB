@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Laravel\Dusk\Browser;
 use RuntimeException;
+use Throwable;
 
 /**
  * Pengaman database untuk Laravel Dusk.
@@ -29,6 +30,8 @@ use RuntimeException;
  */
 trait UsesDuskTestDatabase
 {
+    private static bool $duskServerVerified = false;
+
     /**
      * Browser dengan jeda setelah setiap aksi (buka halaman, ketik, klik, pilih, centang).
      * Lama jeda diatur lewat DUSK_JEDA (milidetik) di .env.dusk.local. Tanpa DUSK_JEDA, kecepatan normal.
@@ -37,15 +40,50 @@ trait UsesDuskTestDatabase
     {
         return new class($driver) extends Browser
         {
-            public function visit($url) { return $this->jeda(parent::visit($url)); }
-            public function type($field, $value) { return $this->jeda(parent::type($field, $value)); }
-            public function select($field, $value = null) { return $this->jeda(parent::select($field, $value)); }
-            public function radio($field, $value) { return $this->jeda(parent::radio($field, $value)); }
-            public function check($field, $value = null) { return $this->jeda(parent::check($field, $value)); }
-            public function uncheck($field, $value = null) { return $this->jeda(parent::uncheck($field, $value)); }
-            public function press($button) { return $this->jeda(parent::press($button)); }
-            public function click($selector = null) { return $this->jeda(parent::click($selector)); }
-            public function clickAtXPath($expression) { return $this->jeda(parent::clickAtXPath($expression)); }
+            public function visit($url)
+            {
+                return $this->jeda(parent::visit($url));
+            }
+
+            public function type($field, $value)
+            {
+                return $this->jeda(parent::type($field, $value));
+            }
+
+            public function select($field, $value = null)
+            {
+                return $this->jeda(parent::select($field, $value));
+            }
+
+            public function radio($field, $value)
+            {
+                return $this->jeda(parent::radio($field, $value));
+            }
+
+            public function check($field, $value = null)
+            {
+                return $this->jeda(parent::check($field, $value));
+            }
+
+            public function uncheck($field, $value = null)
+            {
+                return $this->jeda(parent::uncheck($field, $value));
+            }
+
+            public function press($button)
+            {
+                return $this->jeda(parent::press($button));
+            }
+
+            public function click($selector = null)
+            {
+                return $this->jeda(parent::click($selector));
+            }
+
+            public function clickAtXPath($expression)
+            {
+                return $this->jeda(parent::clickAtXPath($expression));
+            }
 
             private function jeda($hasil)
             {
@@ -59,7 +97,6 @@ trait UsesDuskTestDatabase
             }
         };
     }
-    private static bool $duskServerVerified = false;
 
     /** Dipanggil otomatis oleh Laravel (setUp + nama trait) setelah aplikasi dibuat. */
     public function setUpUsesDuskTestDatabase(): void
@@ -67,6 +104,8 @@ trait UsesDuskTestDatabase
         if (app()->environment('production')) {
             throw new RuntimeException('Test Dusk tidak boleh dijalankan di environment production.');
         }
+
+        $this->pastikanFolderDuskTersedia();
         $this->bersihkanSesiBrowser();
 
         $koneksi = config('database.default');
@@ -100,6 +139,23 @@ trait UsesDuskTestDatabase
         }
     }
 
+    private function pastikanFolderDuskTersedia(): void
+    {
+        $screenshotsDir = base_path('tests'.DIRECTORY_SEPARATOR.'Browser'.DIRECTORY_SEPARATOR.'screenshots');
+        $consoleDir = base_path('tests'.DIRECTORY_SEPARATOR.'Browser'.DIRECTORY_SEPARATOR.'console');
+
+        if (! is_dir($screenshotsDir)) {
+            @mkdir($screenshotsDir, 0777, true);
+        }
+
+        if (! is_dir($consoleDir)) {
+            @mkdir($consoleDir, 0777, true);
+        }
+
+        Browser::$storeScreenshotsAt = $screenshotsDir;
+        Browser::$storeConsoleLogAt = $consoleDir;
+    }
+
     private function bersihkanSesiBrowser(): void
     {
         Browser::$baseUrl = method_exists($this, 'baseUrl')
@@ -119,8 +175,7 @@ trait UsesDuskTestDatabase
         // Trait ini berjalan di tahap setUp awal, sebelum DuskTestCase menetapkan pengaturan Browser.
         // Tetapkan sendiri dengan nilai yang sama agar pemeriksaan ini tidak gagal karena baseUrl kosong.
         Browser::$baseUrl = method_exists($this, 'baseUrl') ? $this->baseUrl() : rtrim((string) config('app.url'), '/');
-        Browser::$storeScreenshotsAt = base_path('tests/Browser/screenshots');
-        Browser::$storeConsoleLogAt = base_path('tests/Browser/console');
+        $this->pastikanFolderDuskTersedia();
 
         try {
             $this->browse(function (Browser $browser) use ($penanda) {

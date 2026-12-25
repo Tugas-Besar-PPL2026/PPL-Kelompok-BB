@@ -9,8 +9,8 @@ use App\Support\AgreementHeader;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * [PBI-37 / PBI-38] Bagian yang sama di evaluasi kandidat oleh UMKM dan evaluasi UMKM oleh kandidat:
- * evaluasi yang sudah diberikan, ringkasan baris kesepakatan, dan rata-rata penilaian.
+- [PBI-37 / PBI-38] Bagian yang sama di evaluasi kandidat oleh UMKM dan evaluasi UMKM oleh kandidat:
+- evaluasi yang sudah diberikan, ringkasan baris kesepakatan, dan rata-rata penilaian.
  */
 class EvaluationService
 {
@@ -38,8 +38,8 @@ class EvaluationService
     }
 
     /**
-     * [PBI-37] Baris daftar evaluasi UMKM. Dengan $except, kesepakatan itu dikecualikan dan hanya 5 terbaru yang diambil
-     * (panel "evaluasi lain" di halaman beri evaluasi).
+- [PBI-37] Baris daftar evaluasi UMKM. Dengan $except, kesepakatan itu dikecualikan dan hanya 5 terbaru yang diambil
+- (panel "evaluasi lain" di halaman beri evaluasi).
      */
     public function umkmRows(int $umkmUserId, ?Agreement $except = null): \Illuminate\Support\Collection
     {
