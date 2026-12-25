@@ -1,27 +1,390 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Evaluasi Kandidat - ProyekKita</title>
-    @if (file_exists(public_path('build/manifest.json')))
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @else
-        <script src="https://cdn.tailwindcss.com"></script>
-    @endif
-</head>
-<body class="bg-[#F8FAFC] text-[#0F172A] antialiased">
+@extends('layouts.app')
+
+@section('title', 'Evaluasi Kandidat')
+
+@push('styles')
+<style>
+    .eval-wrap {
+        max-width: 1120px;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .eval-header {
+        margin-bottom: 12px;
+    }
+    .eval-header h1 {
+        font-size: 22px;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: -0.02em;
+        margin: 0;
+        line-height: 1.3;
+    }
+    .eval-header p {
+        font-size: 13px;
+        color: #64748b;
+        margin: 4px 0 0;
+        line-height: 1.45;
+    }
+    .eval-banner {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: #f3fdf6;
+        border: 1px solid #ccefd9;
+        color: #166534;
+        font-size: 12.5px;
+        line-height: 1.45;
+    }
+    .eval-banner-title {
+        font-weight: 600;
+        color: #14532d;
+        margin-bottom: 2px;
+    }
+    .eval-banner-link {
+        font-weight: 600;
+        color: #15803d;
+        text-decoration: underline;
+        margin-left: 4px;
+    }
+    .eval-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 304px;
+        gap: 18px;
+        align-items: start;
+        margin-top: 14px;
+    }
+    @media (max-width: 980px) {
+        .eval-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    .eval-col {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+    }
+    .eval-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 18px 20px;
+    }
+    .eval-candidate-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+    }
+    .eval-candidate-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+    .eval-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #2563eb;
+        font-weight: 700;
+        font-size: 11.5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .eval-candidate-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .eval-candidate-meta {
+        font-size: 11px;
+        color: #64748b;
+        margin: 2px 0 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .eval-badge-done {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3.5px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 500;
+        background: #f4fdf7;
+        color: #16a34a;
+        border: 1px solid #bbf7d0;
+        flex-shrink: 0;
+        line-height: 1;
+    }
+    .eval-badge-done svg {
+        display: block;
+        flex-shrink: 0;
+    }
+    .eval-badge-pending {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7px;
+        border-radius: 6px;
+        font-size: 10px;
+        font-weight: 500;
+        background: #f1f5f9;
+        color: #475569;
+        flex-shrink: 0;
+        line-height: 1.2;
+    }
+    .eval-section-title {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0 0 14px;
+    }
+    .eval-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 6px;
+    }
+    .eval-stars-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    #preview-stars {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .eval-star-btn {
+        background: none;
+        border: 0;
+        padding: 0;
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #f59e0b;
+        cursor: pointer;
+        transition: transform 0.1s ease;
+    }
+    .eval-star-btn:hover {
+        transform: scale(1.06);
+    }
+    .eval-star-btn.is-off {
+        color: #cbd5e1;
+    }
+    .eval-rating-text {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #1e293b;
+    }
+    .eval-hint {
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 4px;
+    }
+    .eval-textarea {
+        width: 100%;
+        min-height: 76px;
+        border: 1px solid #e2e8f0;
+        border-radius: 9px;
+        padding: 10px 12px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #334155;
+        resize: none;
+        box-sizing: border-box;
+        font-family: inherit;
+    }
+    .eval-textarea:focus {
+        outline: none;
+        border-color: #2563eb;
+    }
+    .eval-warn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+        font-size: 11.5px;
+        line-height: 1.4;
+        margin-top: 14px;
+    }
+    .eval-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 14px;
+    }
+    .eval-btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8.5px 14px;
+        border-radius: 8px;
+        border: 0;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    .eval-btn-primary:hover {
+        background: #1d4ed8;
+    }
+    .eval-others-card {
+        padding: 16px;
+    }
+    .eval-others-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0 0 10px;
+        line-height: 1.2;
+    }
+    .eval-others-list {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+    .eval-other-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        width: 100%;
+        text-align: left;
+        padding: 7px 8px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        cursor: pointer;
+    }
+    .eval-other-item:hover {
+        background: #f8fafc;
+    }
+    .eval-other-item.is-active {
+        background: #f6f9ff;
+        border-color: #e6effe;
+    }
+    .eval-other-avatar {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: #eff6ff;
+        color: #2563eb;
+        font-size: 10px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
+    .eval-other-body {
+        min-width: 0;
+        flex: 1;
+    }
+    .eval-other-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .eval-other-name {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .eval-other-rating {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #334155;
+        flex-shrink: 0;
+    }
+    .eval-other-project {
+        font-size: 10px;
+        color: #64748b;
+        margin-top: 1.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .eval-alert-info {
+        margin-bottom: 12px;
+        padding: 10px 14px;
+        border-radius: 9px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e3a8a;
+        font-size: 12px;
+    }
+    .eval-alert-err {
+        margin-bottom: 12px;
+        padding: 10px 14px;
+        border-radius: 9px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #b91c1c;
+        font-size: 12px;
+    }
+    .eval-item-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+    }
+    .eval-item-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+    .eval-score-pill {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+    }
+    .eval-hidden {
+        display: none;
+    }
+</style>
+@endpush
+
+@section('content')
 @php
-    $businessName = $umkmProfile->business_name ?? (Auth::user()->name ?? 'Sweet Crumbs Bakery');
-    $initials = collect(explode(' ', trim($businessName)))
-        ->filter()
-        ->take(2)
-        ->map(fn ($part) => strtoupper(mb_substr($part, 0, 1)))
-        ->implode('');
-    $initials = $initials !== '' ? $initials : 'SC';
-
-    $badgeCount = $unreadNotificationCount ?? ($notificationCount ?? 3);
-
     $previewCandidates = [
         'maddie' => [
             'initials' => 'ME',
@@ -76,369 +439,199 @@
     $previewOthers = ['maddie', 'nadia', 'rizky', 'ayu'];
 @endphp
 
-<div class="min-h-screen flex flex-col">
-    <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-20">
-        <div class="flex items-center gap-3">
-            <button type="button" id="mobile-menu-btn"
-                    class="lg:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Menu">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
+<div class="eval-wrap">
+    <div class="eval-header">
+        <h1>Evaluasi Kandidat</h1>
+        <p>Berikan penilaian terhadap kinerja kandidat setelah kesepakatan selesai.</p>
+    </div>
 
-            <a href="{{ route('umkm.proyek.index') }}" class="flex items-center gap-2.5 text-[#2563EB] font-bold text-xl tracking-tight">
-                <svg class="w-6 h-6 text-[#2563EB] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <rect x="9" y="3" width="6" height="5.5" rx="1.2" />
-                    <rect x="3" y="15.5" width="6" height="5.5" rx="1.2" />
-                    <rect x="15" y="15.5" width="6" height="5.5" rx="1.2" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v3.5M6 15.5V12h12v3.5" />
-                </svg>
-                <span>ProyekKita</span>
-            </a>
+    @if ($items->isEmpty())
+        @php $active = $previewCandidates['maddie']; @endphp
+
+        <div id="preview-toast" class="eval-alert-info eval-hidden">
+            Ini mode pratinjau (belum ada kesepakatan di database). Buka
+            <a href="{{ route('umkm.kesepakatan.index') }}" class="eval-banner-link">Kesepakatan &amp; Progres</a>
+            untuk mengirim evaluasi asli.
         </div>
 
-        <div class="flex items-center gap-4">
-            <a href="{{ \Illuminate\Support\Facades\Route::has('notifikasi.index') ? route('notifikasi.index') : '#' }}"
-               class="relative p-1.5 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100" aria-label="Notifikasi">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                @if ($badgeCount > 0)
-                    <span class="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center leading-none">
-                        {{ $badgeCount }}
-                    </span>
-                @endif
-            </a>
-
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-full bg-[#DBEAFE] text-[#2563EB] font-semibold text-xs flex items-center justify-center">
-                    {{ $initials }}
-                </div>
-                <div class="hidden sm:block leading-tight">
-                    <div class="text-sm font-semibold text-slate-800">{{ $businessName }}</div>
-                    <div class="text-xs text-slate-500">UMKM</div>
-                </div>
-            </div>
+        <div id="preview-error" class="eval-alert-err eval-hidden">
+            Rating wajib dipilih (skala 1&ndash;5) sebelum mengirim evaluasi.
         </div>
-    </header>
 
-    <div class="flex-1 flex">
-        <aside id="sidebar-nav" class="w-[264px] bg-white border-r border-slate-200 hidden lg:flex flex-col justify-between px-4 py-5 shrink-0">
-            <div class="space-y-5">
-                <div class="p-3 rounded-xl border border-slate-200/80 bg-white flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#2563EB] font-bold text-xs flex items-center justify-center shrink-0">
-                        {{ $initials }}
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="text-[13.5px] font-bold text-slate-900 leading-snug truncate">{{ $businessName }}</div>
-                        <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#DCFCE7]/80 text-[#15803D] border border-[#BBF7D0]">
-                            <svg class="w-3 h-3 text-[#16A34A] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <circle cx="12" cy="12" r="9" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.5l2.2 2.2 4.8-5" />
-                            </svg>
-                            <span>Terverifikasi</span>
-                        </span>
-                    </div>
-                </div>
-
-                <nav class="space-y-1 text-[14px]">
-                    <a href="{{ route('umkm.profil.edit') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium">
-                        <svg class="w-[18px] h-[18px] text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10l1.5-5h15L21 10M4.5 10v9.5h15V10M9.5 19.5v-5h5v5" />
-                        </svg>
-                        <span>Profil Usaha</span>
-                    </a>
-                    <a href="{{ route('umkm.proyek.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium">
-                        <svg class="w-[18px] h-[18px] text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7V5a1.5 1.5 0 011.5-1.5h3A1.5 1.5 0 0115 5v2M4 8.5h16v9.5a2 2 0 01-2 2H6a2 2 0 01-2-2v-9.5z" />
-                        </svg>
-                        <span>Proyek Saya</span>
-                    </a>
-                    <a href="{{ route('umkm.seleksi.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium">
-                        <svg class="w-[18px] h-[18px] text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
-                        </svg>
-                        <span>Seleksi Kandidat</span>
-                    </a>
-                    <a href="{{ route('umkm.kesepakatan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium">
-                        <svg class="w-[18px] h-[18px] text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="m11 17 2 2a1 1 0 1 0 3-3" />
-                            <path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" />
-                            <path d="m21 3 1 11h-2" />
-                            <path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" />
-                            <path d="M3 4h8" />
-                        </svg>
-                        <span>Kesepakatan &amp; Progres</span>
-                    </a>
-                    @if (\Illuminate\Support\Facades\Route::has('umkm.pembayaran.index'))
-                        <a href="{{ route('umkm.pembayaran.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium">
-                            <svg class="w-[18px] h-[18px] text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                <rect x="3" y="5" width="18" height="14" rx="2" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h3" />
-                            </svg>
-                            <span>Pembayaran</span>
-                        </a>
-                    @else
-                        <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-500 font-medium">
-                            <svg class="w-[18px] h-[18px] text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                <rect x="3" y="5" width="18" height="14" rx="2" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h3" />
-                            </svg>
-                            <span>Pembayaran</span>
-                        </div>
-                    @endif
-                    <a href="{{ route('umkm.evaluasi.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#2563EB] text-white font-semibold shadow-sm">
-                        <svg class="w-[18px] h-[18px] text-white shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                        </svg>
-                        <span>Evaluasi</span>
-                    </a>
-                    @if (\Illuminate\Support\Facades\Route::has('notifikasi.index'))
-                        <a href="{{ route('notifikasi.index') }}" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium">
-                            <span class="flex items-center gap-3">
-                                <svg class="w-[18px] h-[18px] text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                                </svg>
-                                <span>Notifikasi</span>
-                            </span>
-                            @if ($badgeCount > 0)
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#EFF6FF] text-[#2563EB]">{{ $badgeCount }}</span>
-                            @endif
-                        </a>
-                    @else
-                        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-500 font-medium">
-                            <span class="flex items-center gap-3">
-                                <svg class="w-[18px] h-[18px] text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                                </svg>
-                                <span>Notifikasi</span>
-                            </span>
-                            @if ($badgeCount > 0)
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#EFF6FF] text-[#2563EB]">{{ $badgeCount }}</span>
-                            @endif
-                        </div>
-                    @endif
-                </nav>
-            </div>
-
-            <form method="POST" action="{{ route('logout') }}" class="pt-4 border-t border-slate-200">
-                @csrf
-                <button type="submit" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                        <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
-                        <path d="M16 17l5-5-5-5" />
-                        <path d="M21 12H9" />
-                    </svg>
-                    <span>Keluar</span>
-                </button>
-            </form>
-        </aside>
-
-        <main class="flex-1 px-7 py-5">
-            <div class="max-w-[1060px] space-y-3">
+        <div class="eval-banner">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1.5px;">
+                <circle cx="12" cy="12" r="9.25" />
+                <path d="m8.75 12.15 2.2 2.25 4.55-4.85" />
+            </svg>
+            <div>
+                <div class="eval-banner-title">Kesepakatan selesai</div>
                 <div>
-                    <h1 class="text-[22px] font-bold text-slate-900 tracking-tight leading-tight">Evaluasi Kandidat</h1>
-                    <p class="text-[13px] text-slate-500 mt-0.5">Berikan penilaian terhadap kinerja kandidat setelah kesepakatan selesai.</p>
+                    Hasil pekerjaan disetujui (10 Nov 2026) dan seluruh termin dikonfirmasi diterima (1 Des 2026). Evaluasi sekarang dapat diberikan.
+                    <a href="{{ route('umkm.kesepakatan.index') }}" class="eval-banner-link">Lihat Kesepakatan</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="eval-grid">
+            <div class="eval-col">
+                <div class="eval-card eval-candidate-head">
+                    <div class="eval-candidate-left">
+                        <div id="active-initials" class="eval-avatar">{{ $active['initials'] }}</div>
+                        <div style="min-width:0;">
+                            <h2 id="active-name" class="eval-candidate-name">{{ $active['name'] }}</h2>
+                            <p id="active-meta" class="eval-candidate-meta">
+                                {{ $active['project'] }} &middot; {{ $active['code'] }} &middot; {{ $active['period'] }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <span id="active-status" class="eval-badge-done">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 21V4" />
+                            <path d="M4 5h14l-2.6 4.5L18 14H4" />
+                        </svg>
+                        <span>{{ $active['status'] }}</span>
+                    </span>
                 </div>
 
-                @if ($items->isEmpty())
-                    @php $active = $previewCandidates['maddie']; @endphp
-
-                    <div id="preview-toast" class="hidden px-4 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs font-medium text-blue-900">
-                        Ini mode pratinjau (belum ada kesepakatan di database). Buka <a href="{{ route('umkm.kesepakatan.index') }}" class="underline font-semibold">Kesepakatan &amp; Progres</a> untuk mengirim evaluasi asli.
-                    </div>
-
-                    <div id="preview-error" class="hidden px-4 py-2 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700">
-                        Rating wajib dipilih (skala 1&ndash;5) sebelum mengirim evaluasi.
-                    </div>
-
-                    <div class="px-4 py-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] flex items-center gap-2.5">
-                        <svg class="w-4 h-4 text-[#16A34A] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="12" cy="12" r="9" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.5l2.2 2.2 4.8-5" />
+                <div class="eval-card">
+                    <h2 class="eval-section-title">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                            <path d="M12 3.5l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 17.65l-5.5 2.87 1.05-6.12-4.45-4.33 6.15-.9L12 3.5z" />
                         </svg>
-                        <div class="text-[12px] leading-snug text-[#166534]">
-                            <span class="font-bold text-[#14532D] mr-1">Kesepakatan selesai</span>
-                            <span>
-                                Hasil pekerjaan disetujui dan seluruh termin dikonfirmasi diterima. Evaluasi sekarang dapat diberikan.
-                                <a href="{{ route('umkm.kesepakatan.index') }}" class="font-semibold text-[#15803D] underline hover:text-[#14532D] ml-1">
-                                    Lihat Kesepakatan
-                                </a>
+                        <span>Evaluasi Kinerja Kandidat</span>
+                    </h2>
+
+                    <div style="margin-bottom:13px;">
+                        <label class="eval-label">Rating <span style="color:#ef4444;">*</span></label>
+                        <div class="eval-stars-row">
+                            <div id="preview-stars">
+                                @for ($i = 1; $i <= 5; $i++)
+                                    <button type="button" data-star="{{ $i }}" dusk="star-{{ $i }}"
+                                            class="eval-star-btn preview-star" aria-label="{{ $i }} bintang">
+                                        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                                            <path d="M12 2.6c.45 0 .87.25 1.08.66l2.38 4.82 5.32.77c.45.07.82.38.96.81.14.43.02.9-.3 1.21l-3.85 3.75.91 5.3c.08.45-.11.9-.48 1.16-.37.27-.86.3-1.26.09L12 18.3l-4.76 2.5c-.4.21-.89.18-1.26-.09-.37-.26-.56-.71-.48-1.16l.91-5.3-3.85-3.75c-.32-.31-.44-.78-.3-1.21.14-.43.51-.74.96-.81l5.32-.77 2.38-4.82c.21-.41.63-.66 1.08-.66z" />
+                                        </svg>
+                                    </button>
+                                @endfor
+                            </div>
+                            <span id="preview-rating-label" class="eval-rating-text">
+                                {{ $active['rating'] }} &middot; {{ $active['rating_label'] }}
                             </span>
                         </div>
+                        <div class="eval-hint">Skala 1&ndash;5.</div>
                     </div>
 
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                        <div class="lg:col-span-8 space-y-3">
-                            <div class="bg-white rounded-lg border border-slate-200/90 px-4 py-3 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <div id="active-initials" class="w-9 h-9 rounded-md bg-[#EFF6FF] text-[#2563EB] font-bold text-xs flex items-center justify-center shrink-0">
-                                        {{ $active['initials'] }}
-                                    </div>
-                                    <div class="min-w-0">
-                                        <h2 id="active-name" class="text-[13.5px] font-bold text-slate-900 truncate">{{ $active['name'] }}</h2>
-                                        <p id="active-meta" class="text-[11px] text-slate-500 truncate mt-0.5">
-                                            {{ $active['project'] }} &middot; {{ $active['code'] }} &middot; {{ $active['period'] }}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <span id="active-status"
-                                      class="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] select-none">
-                                    @if ($active['completed'])
-                                        <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                            <circle cx="12" cy="12" r="9" />
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.5l2.2 2.2 4.8-5" />
-                                        </svg>
-                                    @endif
-                                    <span>{{ $active['status'] }}</span>
-                                </span>
-                            </div>
-
-                            <div class="bg-white rounded-lg border border-slate-200/90 p-4 space-y-3">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-[#2563EB] text-sm leading-none">&#9734;</span>
-                                    <h2 class="text-[13.5px] font-bold text-slate-900">Evaluasi Kinerja Kandidat</h2>
-                                </div>
-
-                                <div>
-                                    <label class="block text-[11.5px] font-semibold text-slate-800 mb-1">
-                                        Rating <span class="text-red-500">*</span>
-                                    </label>
-                                    <div class="flex items-center gap-2">
-                                        <div id="preview-stars" class="flex items-center gap-0.5 leading-none">
-                                            @for ($i = 1; $i <= 5; $i++)
-                                                <button type="button" data-star="{{ $i }}" dusk="star-{{ $i }}"
-                                                        class="preview-star text-[22px] text-amber-400 hover:scale-105 transition cursor-pointer focus:outline-none"
-                                                        aria-label="{{ $i }} bintang">&#9733;</button>
-                                            @endfor
-                                        </div>
-                                        <span id="preview-rating-label" class="text-[11.5px] font-semibold text-slate-800">
-                                            {{ $active['rating'] }} &middot; {{ $active['rating_label'] }}
-                                        </span>
-                                    </div>
-                                    <p class="text-[10.5px] text-slate-400 mt-0.5">Skala 1&ndash;5.</p>
-                                </div>
-
-                                <div>
-                                    <label for="preview-comment" class="block text-[11.5px] font-semibold text-slate-800 mb-1">Komentar</label>
-                                    <textarea id="preview-comment" dusk="comment-input" rows="3" spellcheck="false"
-                                              class="w-full min-h-[76px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] leading-relaxed text-slate-700 focus:border-[#2563EB] focus:outline-none">{{ $active['comment'] }}</textarea>
-                                    <p class="text-[10.5px] text-slate-400 mt-0.5">Opsional, ditampilkan bersama rating.</p>
-                                </div>
-
-                                <div class="px-3 py-2 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] flex items-center gap-2 text-[11px] text-[#92400E] leading-snug">
-                                    <svg class="w-3.5 h-3.5 text-[#D97706] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                    </svg>
-                                    <span>Evaluasi hanya dapat diberikan satu kali untuk setiap kesepakatan dan tidak dapat diubah atau dihapus setelah dikirim.</span>
-                                </div>
-
-                                <div class="flex justify-end pt-0.5">
-                                    <button type="button" id="preview-submit-btn" dusk="btn-submit-evaluation"
-                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-[12px] font-semibold shadow-sm transition cursor-pointer">
-                                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                                            <path d="M3.4 20.6l17.9-7.7c.8-.3.8-1.5 0-1.8L3.4 3.4c-.7-.3-1.5.3-1.3 1.1l1.7 6.1c.1.4.4.7.8.8l8.9 1.1-8.9 1.1c-.4.1-.7.4-.8.8l-1.7 6.1c-.2.8.6 1.4 1.3 1.3z" />
-                                        </svg>
-                                        <span>Kirim Evaluasi</span>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200/90 p-3.5">
-                            <div class="flex items-center gap-2 mb-2.5">
-                                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
-                                </svg>
-                                <h2 class="text-[12.5px] font-bold text-slate-900">Evaluasi Lainnya</h2>
-                            </div>
-
-                            <div id="preview-others-list" class="space-y-1">
-                                @foreach ($previewOthers as $key)
-                                    @php $row = $previewCandidates[$key]; @endphp
-                                    <button type="button"
-                                            data-preview-key="{{ $key }}"
-                                            class="preview-other-item w-full text-left flex items-start gap-2.5 py-2 px-2 rounded-lg border transition cursor-pointer {{ $key === 'maddie' ? 'bg-[#EFF6FF]/70 border-[#BFDBFE]' : 'border-transparent hover:bg-slate-50' }}">
-                                        <div class="w-7 h-7 rounded-md bg-[#EFF6FF] text-[#2563EB] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                                            {{ $row['initials'] }}
-                                        </div>
-                                        <div class="min-w-0 flex-1">
-                                            <div class="flex items-center justify-between gap-1.5">
-                                                <span class="text-[12px] font-semibold text-slate-900 truncate">{{ $row['name'] }}</span>
-                                                @if ($row['completed'])
-                                                    <span class="text-[11px] font-semibold text-amber-500 shrink-0 select-none">&#9733; <span class="text-slate-700">{{ $row['rating'] }}</span></span>
-                                                @else
-                                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 shrink-0 select-none">
-                                                        Belum selesai
-                                                    </span>
-                                                @endif
-                                            </div>
-                                            <div class="text-[10.5px] text-slate-500 leading-snug mt-0.5 truncate">{{ $row['project'] }}</div>
-                                        </div>
-                                    </button>
-                                @endforeach
-                            </div>
-                        </div>
+                    <div>
+                        <label for="preview-comment" class="eval-label">Komentar</label>
+                        <textarea id="preview-comment" dusk="comment-input" rows="3" spellcheck="false"
+                                  class="eval-textarea">{{ $active['comment'] }}</textarea>
+                        <div class="eval-hint">Opsional, ditampilkan bersama rating.</div>
                     </div>
-                @else
-                    <div class="space-y-3">
-                        @foreach ($items as $item)
-                            <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-4">
-                                <div class="min-w-0">
-                                    <div class="text-base font-bold text-slate-900 truncate">{{ $item['candidate_name'] }}</div>
-                                    <div class="text-xs text-slate-500 truncate mt-0.5">
-                                        {{ $item['project_title'] }} &middot; KSP-{{ str_pad((string) $item['agreement']->id, 3, '0', STR_PAD_LEFT) }}
-                                    </div>
-                                </div>
 
-                                <div class="flex items-center gap-3 shrink-0">
-                                    @if ($item['evaluation'])
-                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                            &#9733; {{ $item['evaluation']->rating }} / 5
-                                        </span>
-                                    @elseif ($item['is_completed'])
-                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            Selesai
+                    <div class="eval-warn">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                            <path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        </svg>
+                        <span>Evaluasi hanya dapat diberikan satu kali untuk setiap kesepakatan dan tidak dapat diubah atau dihapus setelah dikirim.</span>
+                    </div>
+
+                    <div class="eval-actions">
+                        <button type="button" id="preview-submit-btn" dusk="btn-submit-evaluation" class="eval-btn-primary">
+                            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 2 11 13" />
+                                <path d="m22 2-7 20-4-9-9-4 20-7z" />
+                            </svg>
+                            <span>Kirim Evaluasi</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="eval-card eval-others-card">
+                <h2 class="eval-others-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="4.5" cy="7" r="1.15" fill="#2563eb" stroke="none" />
+                        <circle cx="4.5" cy="12" r="1.15" fill="#2563eb" stroke="none" />
+                        <circle cx="4.5" cy="17" r="1.15" fill="#2563eb" stroke="none" />
+                        <path d="M8.5 7H19.5M8.5 12H19.5M8.5 17H19.5" />
+                    </svg>
+                    <span>Evaluasi Lainnya</span>
+                </h2>
+
+                <div id="preview-others-list" class="eval-others-list">
+                    @foreach ($previewOthers as $key)
+                        @php $row = $previewCandidates[$key]; @endphp
+                        <button type="button" data-preview-key="{{ $key }}"
+                                class="eval-other-item preview-other-item {{ $key === 'maddie' ? 'is-active' : '' }}">
+                            <div class="eval-other-avatar">{{ $row['initials'] }}</div>
+                            <div class="eval-other-body">
+                                <div class="eval-other-top">
+                                    <span class="eval-other-name">{{ $row['name'] }}</span>
+                                    @if ($row['completed'])
+                                        <span class="eval-other-rating">
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b">
+                                                <path d="M12 2.6c.45 0 .87.25 1.08.66l2.38 4.82 5.32.77c.45.07.82.38.96.81.14.43.02.9-.3 1.21l-3.85 3.75.91 5.3c.08.45-.11.9-.48 1.16-.37.27-.86.3-1.26.09L12 18.3l-4.76 2.5c-.4.21-.89.18-1.26-.09-.37-.26-.56-.71-.48-1.16l.91-5.3-3.85-3.75c-.32-.31-.44-.78-.3-1.21.14-.43.51-.74.96-.81l5.32-.77 2.38-4.82c.21-.41.63-.66 1.08-.66z" />
+                                            </svg>
+                                            <span>{{ $row['rating'] }}</span>
                                         </span>
                                     @else
-                                        <span class="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                                            Belum selesai
-                                        </span>
+                                        <span class="eval-badge-pending">Belum selesai</span>
                                     @endif
-
-                                    <a href="{{ route('umkm.kesepakatan.evaluasi.create', $item['agreement']) }}"
-                                       class="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold transition">
-                                        {{ $item['evaluation'] ? 'Lihat Evaluasi' : 'Evaluasi' }}
-                                    </a>
                                 </div>
+                                <div class="eval-other-project">{{ $row['project'] }}</div>
                             </div>
-                        @endforeach
-                    </div>
-                @endif
+                        </button>
+                    @endforeach
+                </div>
             </div>
-        </main>
-    </div>
-</div>
+        </div>
+    @else
+        <div class="eval-col" style="margin-top:14px;">
+            @foreach ($items as $item)
+                <div class="eval-card eval-item-row">
+                    <div style="min-width:0;">
+                        <div class="eval-candidate-name">{{ $item['candidate_name'] }}</div>
+                        <div class="eval-candidate-meta">
+                            {{ $item['project_title'] }} &middot; KSP-{{ str_pad((string) $item['agreement']->id, 3, '0', STR_PAD_LEFT) }}
+                        </div>
+                    </div>
 
+                    <div class="eval-item-meta">
+                        @if ($item['evaluation'])
+                            <span class="eval-score-pill">&#9733; {{ $item['evaluation']->rating }} / 5</span>
+                        @elseif ($item['is_completed'])
+                            <span class="eval-badge-done">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4 21V4" />
+                                    <path d="M4 5h14l-2.6 4.5L18 14H4" />
+                                </svg>
+                                <span>Selesai</span>
+                            </span>
+                        @else
+                            <span class="eval-badge-pending">Belum selesai</span>
+                        @endif
+
+                        <a href="{{ route('umkm.kesepakatan.evaluasi.create', $item['agreement']) }}" class="eval-btn-primary">
+                            {{ $item['evaluation'] ? 'Lihat Evaluasi' : 'Evaluasi' }}
+                        </a>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @endif
+</div>
+@endsection
+
+@push('scripts')
 <script>
 (function () {
-    const menuBtn = document.getElementById('mobile-menu-btn');
-    const sidebar = document.getElementById('sidebar-nav');
-    if (menuBtn && sidebar) {
-        menuBtn.addEventListener('click', () => {
-            sidebar.classList.toggle('hidden');
-            sidebar.classList.toggle('fixed');
-            sidebar.classList.toggle('inset-y-16');
-            sidebar.classList.toggle('left-0');
-            sidebar.classList.toggle('z-30');
-        });
-    }
-
     const candidates = @json($previewCandidates);
     const otherOrder = @json($previewOthers);
+    if (!candidates || !candidates.maddie) return;
+
     let activeKey = 'maddie';
-    let currentRating = candidates[activeKey]?.rating ?? 5;
+    let currentRating = candidates[activeKey].rating ?? 5;
 
     const stars = document.querySelectorAll('.preview-star');
     const label = document.getElementById('preview-rating-label');
@@ -447,15 +640,21 @@
     const toast = document.getElementById('preview-toast');
     const errorBox = document.getElementById('preview-error');
     const othersList = document.getElementById('preview-others-list');
-    const labels = {1: 'Sangat kurang', 2: 'Kurang', 3: 'Cukup', 4: 'Baik', 5: 'Sangat baik'};
+    const activeInitials = document.getElementById('active-initials');
+    const activeName = document.getElementById('active-name');
+    const activeMeta = document.getElementById('active-meta');
+    const activeStatus = document.getElementById('active-status');
+    const labels = { 1: 'Sangat kurang', 2: 'Kurang', 3: 'Cukup', 4: 'Baik', 5: 'Sangat baik' };
+
+    const miniStarSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b"><path d="M12 2.6c.45 0 .87.25 1.08.66l2.38 4.82 5.32.77c.45.07.82.38.96.81.14.43.02.9-.3 1.21l-3.85 3.75.91 5.3c.08.45-.11.9-.48 1.16-.37.27-.86.3-1.26.09L12 18.3l-4.76 2.5c-.4.21-.89.18-1.26-.09-.37-.26-.56-.71-.48-1.16l.91-5.3-3.85-3.75c-.32-.31-.44-.78-.3-1.21.14-.43.51-.74.96-.81l5.32-.77 2.38-4.82c.21-.41.63-.66 1.08-.66z"/></svg>`;
+    const doneSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4"/><path d="M4 5h14l-2.6 4.5L18 14H4"/></svg>`;
 
     function setRating(val) {
         const parsed = parseInt(val, 10);
         currentRating = Number.isNaN(parsed) ? 0 : Math.min(5, Math.max(0, parsed));
         stars.forEach((s) => {
             const n = parseInt(s.dataset.star, 10);
-            s.classList.toggle('text-amber-400', currentRating > 0 && n <= currentRating);
-            s.classList.toggle('text-slate-300', currentRating === 0 || n > currentRating);
+            s.classList.toggle('is-off', currentRating === 0 || n > currentRating);
         });
         if (label) {
             label.textContent = currentRating > 0
@@ -463,7 +662,7 @@
                 : 'Belum dipilih';
         }
         if (errorBox && currentRating > 0) {
-            errorBox.classList.add('hidden');
+            errorBox.classList.add('eval-hidden');
         }
     }
 
@@ -471,86 +670,62 @@
         if (!othersList) return;
         othersList.innerHTML = otherOrder.filter((k) => candidates[k]).map((key) => {
             const row = candidates[key];
-            const isActive = key === activeKey;
-            const activeClass = isActive
-                ? 'bg-[#EFF6FF]/70 border-[#BFDBFE]'
-                : 'border-transparent hover:bg-slate-50';
+            const activeClass = key === activeKey ? 'is-active' : '';
             const badge = row.completed
-                ? `<span class="text-[11px] font-semibold text-amber-500 shrink-0 select-none">&#9733; <span class="text-slate-700">${row.rating}</span></span>`
-                : `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 shrink-0 select-none">Belum selesai</span>`;
+                ? `<span class="eval-other-rating">${miniStarSvg}<span>${row.rating}</span></span>`
+                : '<span class="eval-badge-pending">Belum selesai</span>';
 
             return `
-                <button type="button"
-                        data-preview-key="${key}"
-                        class="preview-other-item w-full text-left flex items-start gap-2.5 py-2 px-2 rounded-lg border transition cursor-pointer ${activeClass}">
-                    <div class="w-7 h-7 rounded-md bg-[#EFF6FF] text-[#2563EB] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                        ${row.initials}
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-1.5">
-                            <span class="text-[12px] font-semibold text-slate-900 truncate">${row.name}</span>
+                <button type="button" data-preview-key="${key}" class="eval-other-item preview-other-item ${activeClass}">
+                    <div class="eval-other-avatar">${row.initials}</div>
+                    <div class="eval-other-body">
+                        <div class="eval-other-top">
+                            <span class="eval-other-name">${row.name}</span>
                             ${badge}
                         </div>
-                        <div class="text-[10.5px] text-slate-500 leading-snug mt-0.5 truncate">${row.project}</div>
+                        <div class="eval-other-project">${row.project}</div>
                     </div>
                 </button>
             `;
         }).join('');
 
-        othersList.querySelectorAll('.preview-other-item').forEach((item) => {
-            item.addEventListener('click', () => selectCandidate(item.dataset.previewKey));
+        othersList.querySelectorAll('.preview-other-item').forEach((btn) => {
+            btn.addEventListener('click', () => selectCandidate(btn.dataset.previewKey));
         });
     }
 
     function selectCandidate(key) {
-        const c = candidates[key];
-        if (!c) return;
+        if (!candidates[key]) return;
         activeKey = key;
-
-        const initialsEl = document.getElementById('active-initials');
-        const nameEl = document.getElementById('active-name');
-        const metaEl = document.getElementById('active-meta');
-        const statusEl = document.getElementById('active-status');
-
-        if (initialsEl) initialsEl.textContent = c.initials;
-        if (nameEl) nameEl.textContent = c.name;
-        if (metaEl) metaEl.textContent = `${c.project} · ${c.code} · ${c.period}`;
-        if (statusEl) {
-            statusEl.innerHTML = c.completed
-                ? '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.5l2.2 2.2 4.8-5" /></svg><span>Selesai</span>'
+        const row = candidates[key];
+        if (activeInitials) activeInitials.textContent = row.initials;
+        if (activeName) activeName.textContent = row.name;
+        if (activeMeta) activeMeta.textContent = `${row.project} · ${row.code} · ${row.period}`;
+        if (activeStatus) {
+            activeStatus.className = row.completed ? 'eval-badge-done' : 'eval-badge-pending';
+            activeStatus.innerHTML = row.completed
+                ? `${doneSvg}<span>Selesai</span>`
                 : '<span>Belum selesai</span>';
-            statusEl.className = c.completed
-                ? 'shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] select-none'
-                : 'shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200 select-none';
         }
-        if (comment) comment.value = c.comment;
-        setRating(c.rating);
+        if (comment) comment.value = row.comment ?? '';
+        setRating(row.rating ?? 0);
         renderOthersList();
     }
 
-    stars.forEach((btn) => {
-        btn.addEventListener('click', () => setRating(btn.dataset.star));
-    });
-
-    renderOthersList();
+    stars.forEach((btn) => btn.addEventListener('click', () => setRating(btn.dataset.star)));
 
     if (submitBtn) {
         submitBtn.addEventListener('click', () => {
             if (currentRating < 1) {
-                if (errorBox) {
-                    errorBox.classList.remove('hidden');
-                    errorBox.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-                }
+                errorBox?.classList.remove('eval-hidden');
                 return;
             }
-            if (errorBox) errorBox.classList.add('hidden');
-            if (toast) {
-                toast.classList.remove('hidden');
-                toast.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-            }
+            toast?.classList.remove('eval-hidden');
         });
     }
+
+    setRating(currentRating);
+    renderOthersList();
 })();
 </script>
-</body>
-</html>
+@endpush
