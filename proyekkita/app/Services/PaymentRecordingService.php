@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Agreement;
+use App\Models\Notification;
 use App\Models\Payment;
 use App\Models\PaymentTerm;
+use App\Support\AgreementHeader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -47,11 +49,20 @@ class PaymentRecordingService
 
             if ($existing) {
                 $existing->update($payload);
-
-                return $existing->fresh();
+                $payment = $existing->fresh();
+            } else {
+                $payment = Payment::query()->create($payload);
             }
 
-            return Payment::query()->create($payload);
+            Notification::create([
+                'user_id' => AgreementHeader::party($agreement, false)['user_id'],
+                'type' => 'payment_recorded',
+                'message' => "UMKM mencatat pembayaran Termin {$paymentTerm->term_number}. Silakan konfirmasi penerimaannya.",
+                'related_type' => 'agreement',
+                'related_id' => $agreement->id,
+            ]);
+
+            return $payment;
         });
     }
 

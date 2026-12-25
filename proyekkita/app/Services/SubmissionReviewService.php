@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\AgreementStatus;
 use App\Enums\SubmissionStatus;
 use App\Exceptions\SubmissionReviewNotAllowedException;
 use App\Models\Agreement;
@@ -10,37 +9,22 @@ use App\Models\RevisionRequest;
 use App\Models\Submission;
 use App\Support\AgreementHeader;
 use App\Support\SubmissionPresenter;
+use App\Support\SubmissionReviewMessages;
 use Illuminate\Support\Facades\DB;
 
 /**
  * [PBI-32 / FR-15] UMKM meninjau hasil pekerjaan: menyetujui atau meminta revisi.
  *
- * Aturan saat keputusan disimpan (berurutan, dalam satu transaksi dengan penguncian baris kesepakatan):
- *  1. Kesepakatan berstatus Aktif.                                                     BR-32-03
- *  2. Ada versi terakhir berstatus Menunggu Tinjauan dan sama dengan versi yang dilihat.   BR-32-04
- *  3. Minta revisi hanya bila revisi terpakai < revision_limit (Agreement::canRequestRevision). BR-32-06
- *  4. Setujui -> status approved + review_note opsional + reviewed_at.                   BR-32-05
- *     Minta revisi -> status revision_requested + 1 baris revision_requests + reviewed_at. BR-32-06
- * [PBI-35] Setelah disetujui, kesepakatan menjadi Selesai bila seluruh termin sudah dikonfirmasi.
+ * Aturan saat keputusan disimpan:
+ * 1. Kesepakatan berstatus Aktif.
+ * 2. Ada versi terakhir berstatus Menunggu Tinjauan dan sama dengan versi yang dilihat.
+ * 3. Minta revisi hanya bila revisi terpakai < revision_limit.
+ * 4. Setujui -> status approved + review_note opsional + reviewed_at.
+ *    Minta revisi -> status revision_requested + 1 baris revision_requests + reviewed_at.
+ * [PBI-35] Kesepakatan menjadi Selesai bila seluruh termin sudah dikonfirmasi.
  */
 class SubmissionReviewService
 {
-    public const MSG_APPROVED = 'Hasil pekerjaan Versi :version disetujui.';
-
-    public const MSG_REVISION = 'Permintaan revisi untuk Versi :version berhasil dikirim kepada kandidat.';
-
-    public const MSG_AGREEMENT_INACTIVE = 'Kesepakatan berstatus :status. Hasil pekerjaan hanya dapat ditinjau pada kesepakatan Aktif.';
-
-    public const MSG_NO_SUBMISSION = 'Kandidat belum menyerahkan hasil pekerjaan.';
-
-    public const MSG_ALREADY_APPROVED = 'Hasil pekerjaan Versi :version sudah disetujui.';
-
-    public const MSG_WAITING_REVISION = 'Versi :version sedang diperbaiki kandidat. Tunggu versi perbaikan untuk ditinjau.';
-
-    public const MSG_STALE = 'Versi yang ditinjau sudah berubah. Muat ulang halaman lalu tinjau versi terbaru.';
-
-    public const MSG_LIMIT_REACHED = 'Batas revisi sudah habis (:used dari :limit). Hasil pekerjaan hanya dapat disetujui.';
-
     public function __construct(
         private SubmissionService $submissions,
         private PaymentConfirmationService $payments,
@@ -48,12 +32,27 @@ class SubmissionReviewService
     ) {}
 
     /**
+     * Menyimpan keputusan peninjauan UMKM.
+     *
      * @throws SubmissionReviewNotAllowedException
      */
-    public function decide(Agreement $agreement, int $submissionId, string $decision, ?string $note): Submission
-    {
-        return DB::transaction(function () use ($agreement, $submissionId, $decision, $note) {
-            $locked = Agreement::query()->whereKey($agreement->getKey())->lockForUpdate()->firstOrFail();
+    public function decide(
+        Agreement $agreement,
+        int $submissionId,
+        string $decision,
+        ?string $note
+    ): Submission {
+        return DB::transaction(function () use (
+            $agreement,
+            $submissionId,
+            $decision,
+            $note
+        ) {
+            $locked = Agreement::query()
+                ->whereKey($agreement->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $latest = Submission::query()
                 ->where('agreement_id', $locked->id)
                 ->orderByDesc('version_number')
@@ -65,15 +64,23 @@ class SubmissionReviewService
             }
 
             if ((int) $latest->id !== $submissionId) {
-                throw new SubmissionReviewNotAllowedException(self::MSG_STALE);
+                throw new SubmissionReviewNotAllowedException(
+                    SubmissionReviewMessages::MSG_STALE
+                );
             }
 
             if ($decision === 'revision') {
                 if (! $locked->canRequestRevision()) {
-                    throw new SubmissionReviewNotAllowedException($this->limitMessage($locked));
+                    throw new SubmissionReviewNotAllowedException(
+                        $this->limitMessage($locked)
+                    );
                 }
 
-                RevisionRequest::create(['submission_id' => $latest->id, 'note' => (string) $note]);
+                RevisionRequest::create([
+                    'submission_id' => $latest->id,
+                    'note' => (string) $note,
+                ]);
+
                 $latest->update([
                     'status' => SubmissionStatus::RevisionRequested,
                     'review_note' => null,
@@ -86,7 +93,8 @@ class SubmissionReviewService
                     'reviewed_at' => now(),
                 ]);
 
-                // [PBI-35] Semua termin bisa saja sudah dikonfirmasi sebelum hasil disetujui.
+                // [PBI-35] Semua termin bisa saja sudah dikonfirmasi
+                // sebelum hasil pekerjaan disetujui.
                 $this->payments->completeIfFulfilled($locked);
             }
 
@@ -94,44 +102,69 @@ class SubmissionReviewService
         });
     }
 
+    /**
+     * Menghasilkan pesan keberhasilan berdasarkan keputusan peninjauan.
+     */
     public function successMessage(Submission $submission): string
     {
-        $template = $submission->status === SubmissionStatus::Approved ? self::MSG_APPROVED : self::MSG_REVISION;
+        $template = $submission->status === SubmissionStatus::Approved
+            ? SubmissionReviewMessages::MSG_APPROVED
+            : SubmissionReviewMessages::MSG_REVISION;
 
-        return str_replace(':version', (string) $submission->version_number, $template);
+        return str_replace(
+            ':version',
+            (string) $submission->version_number,
+            $template
+        );
     }
 
-    /** Alasan keputusan tidak dapat diberikan, atau null bila versi terakhir menunggu tinjauan. */
-    public function blockReason(Agreement $agreement, ?Submission $latest): ?string
-    {
-        if ($agreement->status !== AgreementStatus::Active) {
-            return str_replace(':status', $agreement->status->label(), self::MSG_AGREEMENT_INACTIVE);
+    /**
+     * Alasan keputusan tidak dapat diberikan,
+     * atau null bila versi terakhir menunggu tinjauan.
+     */
+    public function blockReason(
+        Agreement $agreement,
+        ?Submission $latest
+    ): ?string {
+        if (! $agreement->isActive()) {
+            return str_replace(
+                ':status',
+                $agreement->status->label(),
+                SubmissionReviewMessages::MSG_AGREEMENT_INACTIVE
+            );
         }
 
         if ($latest === null) {
-            return self::MSG_NO_SUBMISSION;
+            return SubmissionReviewMessages::MSG_NO_SUBMISSION;
         }
 
-        return match ($latest->status) {
-            SubmissionStatus::Submitted => null,
-            SubmissionStatus::Approved => str_replace(':version', (string) $latest->version_number, self::MSG_ALREADY_APPROVED),
-            SubmissionStatus::RevisionRequested => str_replace(':version', (string) $latest->version_number, self::MSG_WAITING_REVISION),
-        };
+        return $latest->reviewBlockReason();
     }
 
+    /**
+     * Menghasilkan pesan ketika batas revisi sudah habis.
+     */
     public function limitMessage(Agreement $agreement): string
     {
         return str_replace(
             [':used', ':limit'],
-            [(string) $this->submissions->revisionsUsed($agreement), (string) $agreement->revision_limit],
-            self::MSG_LIMIT_REACHED
+            [
+                (string) $this->submissions->revisionsUsed($agreement),
+                (string) $agreement->revision_limit,
+            ],
+            SubmissionReviewMessages::MSG_LIMIT_REACHED
         );
     }
 
-    /** Data halaman Tinjau Hasil Pekerjaan (UMKM). */
+    /**
+     * Data halaman Tinjau Hasil Pekerjaan (UMKM).
+     */
     public function page(Agreement $agreement): array
     {
-        $agreement->loadMissing(['application.project.umkmProfile', 'application.candidateProfile']);
+        $agreement->loadMissing([
+            'application.project.umkmProfile',
+            'application.candidateProfile',
+        ]);
 
         $history = $this->submissions->history($agreement);
         $latest = $history->first();
@@ -148,16 +181,33 @@ class SubmissionReviewService
             'code' => 'Kesepakatan #'.$agreement->id,
             'candidateName' => $parties['candidateName'],
             'stages' => $this->presenter->stages($agreement, $latest),
-            'latest' => $latest ? $this->presenter->present($agreement, $latest, $fileRoute) : null,
+
+            'latest' => $latest
+                ? $this->presenter->present($agreement, $latest, $fileRoute)
+                : null,
+
             'latestModel' => $latest,
-            'history' => $history->map(fn (Submission $s) => $this->presenter->present($agreement, $s, $fileRoute))->all(),
+
+            'history' => $history
+                ->map(
+                    fn (Submission $s) => $this->presenter->present(
+                        $agreement,
+                        $s,
+                        $fileRoute
+                    )
+                )
+                ->all(),
+
             'revision' => [
                 'used' => $used,
                 'limit' => $limit,
                 'remaining' => max(0, $limit - $used),
-                'percent' => $limit > 0 ? (int) min(100, round($used / $limit * 100)) : 100,
+                'percent' => $limit > 0
+                    ? (int) min(100, round($used / $limit * 100))
+                    : 100,
                 'canRequest' => $used < $limit,
             ],
+
             'decision' => [
                 'canDecide' => $blocker === null,
                 'message' => $blocker,

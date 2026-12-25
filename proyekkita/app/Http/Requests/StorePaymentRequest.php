@@ -35,6 +35,7 @@ class StorePaymentRequest extends FormRequest
             'reference_number.max' => 'Nomor referensi maksimal 100 karakter.',
             'proof_file.required' => 'Bukti transfer wajib diunggah.',
             'proof_file.file' => 'Bukti transfer harus berupa berkas yang valid.',
+            'proof_file.uploaded' => 'Bukti transfer gagal diunggah. Ukuran maksimal 5 MB.',
             'proof_file.mimes' => 'Bukti transfer harus berformat JPG, JPEG, PNG, atau PDF.',
             'proof_file.max' => 'Ukuran bukti transfer maksimal 5 MB.',
         ];

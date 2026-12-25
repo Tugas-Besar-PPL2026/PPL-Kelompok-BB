@@ -17,8 +17,9 @@ class PBI36TestCase6Test extends DuskTestCase
         $this->data = $this->siapkanData();
     }
 
-    public function test_tc_pbi36_006a_guest_ditolak(): void
+    public function test_tc_pbi36_006_pembatasan_akses_dan_otorisasi_peran(): void
     {
+        // 1. Guest -> diarahkan ke login
         $this->browse(function (Browser $browser) {
             $browser->logout()
                 ->visit(sprintf(self::URL_HALAMAN, $this->data['agreement']))
@@ -28,15 +29,11 @@ class PBI36TestCase6Test extends DuskTestCase
         });
 
         $this->assertPembayaran(self::STATUS_MENUNGGU, null);
-    }
 
-    public function test_tc_pbi36_006b_umkm_ditolak(): void
-    {
+        // 2. UMKM -> ditolak
         $this->cekAksesDitolak($this->data['umkm']);
-    }
 
-    public function test_tc_pbi36_006c_kandidat_lain_ditolak(): void
-    {
+        // 3. Kandidat lain (bukan pihak kesepakatan) -> ditolak
         $this->cekAksesDitolak($this->data['kandidatLain']);
     }
 }

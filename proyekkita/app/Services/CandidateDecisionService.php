@@ -97,5 +97,34 @@ class CandidateDecisionService
             'note' => $note,
             'changed_at' => now(),
         ]);
+
+        $this->notifyCandidate($application, $target, $note);
+    }
+
+        /**
+     * [PBI-41] Kandidat diberi tahu saat lamarannya diterima atau ditolak.
+     * Dipanggil di dalam transaksi, jadi notifikasi ikut batal bila penyimpanan status gagal.
+     */
+    private function notifyCandidate(Application $application, ApplicationStatus $target, ?string $note): void
+    {
+        $userId = $application->candidateProfile()->value('user_id');
+        $judul = $application->project()->value('title');
+
+        $pesan = match ($target) {
+            ApplicationStatus::Accepted => "Selamat, lamaran Anda untuk proyek {$judul} diterima.",
+            ApplicationStatus::Rejected => "Lamaran Anda untuk proyek {$judul} ditolak. Catatan: {$note}",
+            default => null,
+        };
+
+        if ($userId === null || $pesan === null) {
+            return;
+        }
+
+        app(NotificationService::class)->sendAbout((int) $userId, [
+            'type' => 'status_lamaran',
+            'message' => $pesan,
+            'related_type' => 'application',
+            'related_id' => $application->id,
+        ]);
     }
 }
