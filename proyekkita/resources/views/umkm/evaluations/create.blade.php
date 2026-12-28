@@ -85,13 +85,8 @@
     $selectedRating = (int) old('rating', 0);
     $badgeCount = $unreadNotificationCount ?? ($notificationCount ?? 0);
 
-    $others = collect($otherEvaluations ?? [])->filter(function ($row) use ($agreement) {
-        $rowAgreementId = $row instanceof \App\Models\Agreement
-            ? $row->id
-            : (data_get($row, 'agreement.id') ?? data_get($row, 'agreement_id'));
-
-        return $rowAgreementId !== ($agreement->id ?? null);
-    });
+    // Sertakan kesepakatan aktif (Maddie Elordi) agar ikut tampil di panel Evaluasi Lainnya
+    $others = collect($otherEvaluations ?? []);
 @endphp
 
 <div class="min-h-screen flex flex-col">
@@ -404,53 +399,56 @@
                     <aside class="eval-right-aside bg-white rounded-xl border border-[#e5e7eb] p-3 flex flex-col">
                         <h2 class="flex items-center gap-1.5 text-[12px] font-semibold text-[#0F172A] mb-2 leading-[1.2]">
                             <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <circle cx="4.5" cy="7" r="1.15" fill="#2563eb" stroke="none" />
-                                <circle cx="4.5" cy="12" r="1.15" fill="#2563eb" stroke="none" />
-                                <circle cx="4.5" cy="17" r="1.15" fill="#2563eb" stroke="none" />
-                                <path d="M8.5 7H19.5M8.5 12H19.5M8.5 17H19.5" />
+                                <line x1="8" y1="6" x2="21" y2="6" />
+                                <line x1="8" y1="12" x2="21" y2="12" />
+                                <line x1="8" y1="18" x2="21" y2="18" />
+                                <line x1="3" y1="6" x2="3.01" y2="6" />
+                                <line x1="3" y1="12" x2="3.01" y2="12" />
+                                <line x1="3" y1="18" x2="3.01" y2="18" />
                             </svg>
                             <span>Evaluasi Lainnya</span>
                         </h2>
 
-                        <div class="flex flex-col gap-[3px] flex-1">
+                        <div class="space-y-2">
                             @forelse ($others as $row)
                                 @php
-                                    $rowName = data_get($row, 'candidate_name', 'Kandidat');
-                                    $rowProject = data_get($row, 'project_title', '-');
-                                    $rowRating = data_get($row, 'evaluation.rating') ?? data_get($row, 'rating');
-                                    $rowDone = (bool) data_get($row, 'is_completed', false);
-                                    $rowAgreement = data_get($row, 'agreement');
+                                    $rowAgreement = $row instanceof \App\Models\Agreement ? $row : data_get($row, 'agreement');
+                                    $rowAgreementId = $rowAgreement?->id ?? data_get($row, 'agreement_id');
+                                    $isCurrent = $rowAgreementId === ($agreement->id ?? null);
+                                    $rowName = data_get($row, 'candidate_name', '-');
                                     $rowInitials = collect(explode(' ', trim($rowName)))
-                                        ->filter()->take(2)
-                                        ->map(fn ($p) => strtoupper(mb_substr($p, 0, 1)))
+                                        ->filter()
+                                        ->take(2)
+                                        ->map(fn ($part) => strtoupper(mb_substr($part, 0, 1)))
                                         ->implode('');
+                                    $rowInitials = $rowInitials !== '' ? $rowInitials : '-';
+                                    $rowTitle = data_get($row, 'project_title', 'Proyek UMKM');
+                                    $rowRating = data_get($row, 'rating');
+                                    $rowCompleted = (bool) data_get($row, 'is_completed', false);
                                 @endphp
                                 <a href="{{ $rowAgreement ? route('umkm.kesepakatan.evaluasi.create', $rowAgreement) : '#' }}"
-                                   class="flex items-start gap-[8px] px-2 py-[6px] rounded-lg hover:bg-slate-50 transition">
-                                    <div class="w-[24px] h-[24px] rounded-[7px] bg-[#eff6ff] text-[#2563EB] text-[10px] font-bold flex items-center justify-center shrink-0 mt-[1px]">
-                                        {{ $rowInitials ?: 'KL' }}
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex items-center justify-between gap-1.5">
-                                            <span class="text-[11px] font-semibold text-[#0F172A] truncate">{{ $rowName }}</span>
-                                            @if ($rowRating)
-                                                <span class="inline-flex items-center gap-[3px] text-[10.5px] font-semibold text-slate-700 shrink-0">
-                                                    <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="#f59e0b" aria-hidden="true">
-                                                        <path d="M12 2.6c.45 0 .87.25 1.08.66l2.38 4.82 5.32.77c.45.07.82.38.96.81.14.43.02.9-.3 1.21l-3.85 3.75.91 5.3c.08.45-.11.9-.48 1.16-.37.27-.86.3-1.26.09L12 18.3l-4.76 2.5c-.4.21-.89.18-1.26-.09-.37-.26-.56-.71-.48-1.16l.91-5.3-3.85-3.75c-.32-.31-.44-.78-.3-1.21.14-.43.51-.74.96-.81l5.32-.77 2.38-4.82c.21-.41.63-.66 1.08-.66z" />
-                                                    </svg>
-                                                    <span>{{ $rowRating }}</span>
-                                                </span>
-                                            @elseif ($rowDone)
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-medium bg-[#f4fdf7] text-[#16a34a] border border-[#bbf7d0] shrink-0">Selesai</span>
-                                            @else
-                                                <span class="px-[6px] py-[1.5px] rounded-[6px] text-[9.5px] font-medium bg-slate-100 text-slate-600 shrink-0">Belum selesai</span>
-                                            @endif
+                                   class="block p-2 rounded-lg border transition {{ $isCurrent ? 'bg-blue-50/70 border-blue-200' : 'border-slate-100 hover:bg-slate-50' }}">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="flex items-start gap-2 min-w-0">
+                                            <div class="w-7 h-7 rounded-md bg-blue-50 text-[#2563EB] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                                                {{ $rowInitials }}
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="text-[11.5px] font-semibold text-slate-800 truncate">{{ $rowName }}</div>
+                                                <div class="text-[10px] text-slate-500 truncate">{{ $rowTitle }}</div>
+                                            </div>
                                         </div>
-                                        <div class="text-[9.5px] text-slate-500 truncate mt-[1px]">{{ $rowProject }}</div>
+                                        @if ($rowRating !== null)
+                                            <span class="text-[10.5px] font-semibold text-[#d97706] shrink-0">&#9733; {{ $rowRating }}</span>
+                                        @elseif ($rowCompleted)
+                                            <span class="px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Selesai</span>
+                                        @else
+                                            <span class="text-[9.5px] text-slate-400 shrink-0">Belum selesai</span>
+                                        @endif
                                     </div>
                                 </a>
                             @empty
-                                <p class="text-[11px] text-slate-500 py-1.5">Belum ada evaluasi lainnya.</p>
+                                <p class="text-[11px] text-slate-400">Belum ada evaluasi lain.</p>
                             @endforelse
                         </div>
                     </aside>
@@ -461,36 +459,42 @@
 </div>
 
 <script>
-(function () {
-    const select = document.getElementById('rating');
-    const label = document.getElementById('rating-label-text');
-    const buttons = document.querySelectorAll('.star-btn');
-    if (!select || !buttons.length) return;
+    (function () {
+        const select = document.getElementById('rating');
+        const label = document.getElementById('rating-label-text');
+        const buttons = Array.from(document.querySelectorAll('.star-btn'));
+        const labels = {
+            1: '1 · Sangat kurang',
+            2: '2 · Kurang',
+            3: '3 · Cukup',
+            4: '4 · Baik',
+            5: '5 · Sangat baik',
+        };
 
-    const labels = {1: 'Sangat kurang', 2: 'Kurang', 3: 'Cukup', 4: 'Baik', 5: 'Sangat baik'};
-
-    function sync(val) {
-        const num = parseInt(val, 10) || 0;
-        buttons.forEach((btn) => {
-            const star = parseInt(btn.dataset.star, 10);
-            btn.classList.toggle('text-[#f59e0b]', num >= star);
-            btn.classList.toggle('text-[#cbd5e1]', num < star);
-        });
-        if (label) {
-            label.textContent = num > 0 ? `${num} · ${labels[num] ?? ''}` : 'Pilih rating 1–5';
+        function paintStars(value) {
+            const num = Number(value) || 0;
+            buttons.forEach((btn) => {
+                const starVal = Number(btn.dataset.star);
+                btn.classList.toggle('text-[#f59e0b]', starVal <= num);
+                btn.classList.toggle('text-[#cbd5e1]', starVal > num);
+            });
+            if (label) {
+                label.textContent = num > 0 ? (labels[num] || String(num)) : 'Pilih rating 1–5';
+            }
         }
-    }
 
-    buttons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            select.value = btn.dataset.star;
-            sync(btn.dataset.star);
-        });
-    });
-
-    select.addEventListener('change', () => sync(select.value));
-    sync(select.value);
-})();
+        if (select) {
+            paintStars(select.value);
+            buttons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    select.value = btn.dataset.star;
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    paintStars(select.value);
+                });
+            });
+            select.addEventListener('change', () => paintStars(select.value));
+        }
+    })();
 </script>
 </body>
 </html>
