@@ -47,7 +47,7 @@ class CandidateEvaluationController extends Controller
             'umkmProfile' => UmkmProfile::where('user_id', $user->id)->first(),
             'existingEvaluation' => $this->evaluations->given($agreement->id, $user->id),
             'isCompleted' => $this->evaluations->isCompleted($agreement),
-            'otherEvaluations' => $this->evaluations->umkmRows($user->id, $agreement),
+            'otherEvaluations' => $this->evaluations->umkmRows($user->id, $agreement, false),
         ]);
     }
 

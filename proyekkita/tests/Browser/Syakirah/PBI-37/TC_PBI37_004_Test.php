@@ -29,6 +29,8 @@ class TC_PBI37_004_Test extends DuskTestCase
             projectTitle: 'Redesain Katalog Digital & Label Kemasan'
         );
 
+        $this->seedOtherEvaluations($data);
+
         $umkm = $data['umkm'];
         $agreement = $data['agreement'];
 
@@ -38,6 +40,10 @@ class TC_PBI37_004_Test extends DuskTestCase
                 ->assertSee('Sweet Crumbs Bakery')
                 ->assertSee('Evaluasi Kandidat')
                 ->assertSee('Maddie Elordi')
+                ->assertSee('Evaluasi Lainnya')
+                ->assertSee('Nadia Putri Rahma')
+                ->assertSee('Rizky Wibowo')
+                ->assertSee('Ayu Lestari')
                 ->assertPresent('@evaluation-locked-status')
                 ->assertMissing('@btn-submit-evaluation');
         });

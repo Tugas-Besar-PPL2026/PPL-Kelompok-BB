@@ -7,6 +7,7 @@ use App\Models\Agreement;
 use App\Models\Evaluation;
 use App\Support\AgreementHeader;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * [PBI-37 / PBI-38] Bagian yang sama di evaluasi kandidat oleh UMKM dan evaluasi UMKM oleh kandidat:
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 class EvaluationService
 {
     /** Evaluasi yang sudah diberikan pengguna ini untuk kesepakatan tersebut, atau null. */
-    public function given(int $agreementId, int $reviewerId): ?Evaluation
+    public function given(int $agreementId, int$reviewerId): ?Evaluation
     {
         return Evaluation::query()
             ->where('agreement_id', $agreementId)
@@ -33,29 +34,32 @@ class EvaluationService
     public function umkmAgreements(int $umkmUserId): Builder
     {
         return Agreement::with(['application.project', 'application.candidateProfile'])
-            ->whereHas('application.project.umkmProfile', fn ($query) => $query->where('user_id', $umkmUserId))
+            ->whereHas('application.project.umkmProfile', fn ($query) => $query->where('user_id',$umkmUserId))
             ->latest('id');
     }
 
     /**
-     * [PBI-37] Baris daftar evaluasi UMKM. Dengan $except, kesepakatan itu dikecualikan dan hanya 5 terbaru yang diambil
-     * (panel "evaluasi lain" di halaman beri evaluasi).
+     * [PBI-37] Baris daftar evaluasi UMKM.
+     * Jika $except diisi dan$excludeExcept true, kesepakatan tersebut dikecualikan.
      */
-    public function umkmRows(int $umkmUserId, ?Agreement $except = null): \Illuminate\Support\Collection
+    public function umkmRows(int $umkmUserId, ?Agreement $except = null, bool$excludeExcept = true): Collection
     {
         $query = $this->umkmAgreements($umkmUserId);
 
         if ($except !== null) {
-            $query->where('id', '!=', $except->id)->take(5);
+            if ($excludeExcept) {
+                $query->where('id', '!=',$except->id);
+            }
+            $query->take(5);
         }
 
-        return $query->get()->map(fn (Agreement $item) => $this->umkmRow($item, $umkmUserId));
+        return $query->get()->map(fn (Agreement $item) =>$this->umkmRow($item,$umkmUserId));
     }
 
     /** [PBI-37] Satu baris daftar evaluasi UMKM: kandidat, judul proyek, status selesai, dan evaluasi yang sudah diberikan. */
-    public function umkmRow(Agreement $agreement, int $reviewerId): array
+    public function umkmRow(Agreement $agreement, int$reviewerId): array
     {
-        $evaluation = $this->given($agreement->id, $reviewerId);
+        $evaluation =$this->given($agreement->id,$reviewerId);
 
         return [
             'agreement' => $agreement,
@@ -74,9 +78,9 @@ class EvaluationService
             return ['average' => 0, 'count' => 0];
         }
 
-        $query = Evaluation::query()->where('reviewee_id', $revieweeId);
-        $count = (clone $query)->count();
+        $query = Evaluation::query()->where('reviewee_id',$revieweeId);
+        $count = (clone$query)->count();
 
-        return ['average' => $count > 0 ? round((float) (clone $query)->avg('rating'), 1) : 0, 'count' => $count];
+        return ['average' => $count > 0 ? round((float) (clone $query)->avg('rating'), 1) : 0, 'count' =>$count];
     }
 }

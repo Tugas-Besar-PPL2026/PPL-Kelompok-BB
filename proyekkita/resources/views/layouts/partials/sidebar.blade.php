@@ -32,6 +32,8 @@
     ][$authUser->role->value] ?? [];
 
     $verification = $authUser->isUmkm() ? $authUser->umkmProfile?->verification_status : null;
+    $diPembayaran = request()->routeIs('umkm.kesepakatan.pembayaran.*');
+    $diEvaluasiKesepakatan = request()->routeIs('umkm.kesepakatan.evaluasi.*');
 @endphp
 
 <aside class="side">
@@ -53,10 +55,13 @@
 
     @foreach ($menus as [$label, $icon, $routeName, $activePattern])
         @php
-            $diPembayaran = request()->routeIs('umkm.kesepakatan.pembayaran.*');
             $aktif = request()->routeIs($activePattern)
-                && ! ($diPembayaran && $routeName === 'umkm.kesepakatan.index');
-            $aktif = $aktif || ($diPembayaran && $routeName === 'umkm.pembayaran.index');
+                && ! ($diPembayaran && $routeName === 'umkm.kesepakatan.index')
+                && ! ($diEvaluasiKesepakatan && $routeName === 'umkm.kesepakatan.index');
+
+            $aktif = $aktif
+                || ($diPembayaran && $routeName === 'umkm.pembayaran.index')
+                || ($diEvaluasiKesepakatan && $routeName === 'umkm.evaluasi.index');
         @endphp
         <a href="{{ Route::has($routeName) ? route($routeName) : '#' }}" class="mi {{ $aktif ? 'on' : '' }}">
             <i data-lucide="{{ $icon }}" class="ic" width="19" height="19"></i>

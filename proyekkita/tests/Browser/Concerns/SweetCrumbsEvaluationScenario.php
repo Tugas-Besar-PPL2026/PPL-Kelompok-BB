@@ -7,6 +7,7 @@ use App\Models\Agreement;
 use App\Models\Application;
 use App\Models\CandidateProfile;
 use App\Models\Category;
+use App\Models\Evaluation;
 use App\Models\Project;
 use App\Models\UmkmProfile;
 use App\Models\User;
@@ -69,10 +70,7 @@ trait SweetCrumbsEvaluationScenario
             ]
         );
 
-        $category = Category::firstOrCreate(
-            ['name' => 'Desain & Branding Kuliner'],
-            ['slug' => 'desain-branding-kuliner']
-        );
+        $category = Category::firstOrCreate(['name' => 'Desain & Branding Kuliner']);
 
         $project = Project::create([
             'umkm_profile_id' => $umkmProfile->id,
@@ -128,5 +126,117 @@ trait SweetCrumbsEvaluationScenario
             'application' => $application,
             'agreement' => $agreement,
         ];
+    }
+
+    /**
+     * Menambah kesepakatan pembanding untuk panel "Evaluasi Lainnya" di test yang butuh tampilan penuh.
+     */
+    protected function seedOtherEvaluations(array $data, array $items = []): array
+    {
+        /** @var User $umkm */
+        $umkm = $data['umkm'];
+        /** @var UmkmProfile $umkmProfile */
+        $umkmProfile = $data['umkmProfile'];
+        /** @var Project $baseProject */
+        $baseProject = $data['project'];
+
+        $defaultItems = [
+            [
+                'candidate' => 'Nadia Putri Rahma',
+                'project' => 'Redesain Katalog Digital & Label Kemasan',
+                'status' => AgreementStatus::Completed,
+                'rating' => null,
+                'comment' => null,
+            ],
+            [
+                'candidate' => 'Rizky Wibowo',
+                'project' => 'Survei Kepuasan Pelanggan',
+                'status' => AgreementStatus::Completed,
+                'rating' => 5,
+                'comment' => 'Laporan survei rapi dan tepat waktu.',
+            ],
+            [
+                'candidate' => 'Ayu Lestari',
+                'project' => 'Survei Kepuasan Pelanggan',
+                'status' => AgreementStatus::Completed,
+                'rating' => 4,
+                'comment' => 'Eksekusi baik dan komunikatif.',
+            ],
+        ];
+
+        $rows = $items !== [] ? $items : $defaultItems;
+        $created = [];
+
+        foreach ($rows as $row) {
+            $name = $row['candidate'];
+            $title = $row['project'];
+            $status = $row['status'] ?? AgreementStatus::Completed;
+            $rating = $row['rating'] ?? null;
+
+            $candUser = User::factory()->create([
+                'name' => $name,
+                'role' => 'kandidat',
+            ]);
+
+            $candProfile = CandidateProfile::create([
+                'user_id' => $candUser->id,
+                'full_name' => $name,
+                'headline' => 'Kontributor Proyek UMKM',
+                'university' => 'Telkom University',
+                'major' => 'Sistem Informasi',
+                'summary' => 'Profil kandidat pembanding untuk pengujian evaluasi.',
+                'bio' => 'Profil kandidat pembanding.',
+                'city' => 'Bandung',
+                'phone' => '0812' . random_int(10000000, 99999999),
+            ]);
+
+            $categoryId = $baseProject->category_id
+                ?? Category::firstOrCreate(['name' => $title])->id;
+
+            $project = Project::create([
+                'umkm_profile_id' => $umkmProfile->id,
+                'category_id' => $categoryId,
+                'title' => $title,
+                'description' => $baseProject->description,
+                'expected_output' => $baseProject->expected_output,
+                'application_deadline' => now()->addDays(3)->toDateString(),
+                'target_completion_date' => now()->addDays(7)->toDateString(),
+                'deadline' => now()->addDays(7)->toDateString(),
+                'quota' => 1,
+                'total_compensation' => 500000,
+            ]);
+
+            $application = Application::create([
+                'project_id' => $project->id,
+                'candidate_profile_id' => $candProfile->id,
+                'candidate_user_id' => $candUser->id,
+                'message' => 'Pengajuan proyek pembanding.',
+                'status' => 'accepted',
+            ]);
+
+            $agreement = Agreement::create([
+                'application_id' => $application->id,
+                'scope' => $title,
+                'deliverables' => 'Deliverable pembanding',
+                'deadline' => now()->addDays(7)->toDateString(),
+                'total_compensation' => 500000,
+                'revision_limit' => 2,
+                'status' => $status,
+            ]);
+
+            if ($rating !== null && class_exists(Evaluation::class)) {
+                Evaluation::create([
+                    'agreement_id' => $agreement->id,
+                    'reviewer_id' => $umkm->id,
+                    'reviewee_id' => $candUser->id,
+                    'rating' => (int) $rating,
+                    'comment' => $row['comment'] ?? '',
+                ]);
+            }
+
+            $created[] = $agreement;
+        }
+
+        return $created;
     }
 }
