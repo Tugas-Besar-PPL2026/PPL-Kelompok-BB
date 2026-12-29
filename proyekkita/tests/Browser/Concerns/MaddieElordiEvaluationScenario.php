@@ -21,54 +21,60 @@ trait MaddieElordiEvaluationScenario
     }
 
     /**
-     * Kandidat utama yang selalu digunakan: maddie elordi.
+     * Kandidat utama yang selalu digunakan: Maddi Elordi.
      *
      * @return array{0: User, 1: CandidateProfile}
      */
     protected function getOrCreateMaddieElordi(): array
     {
+        $candidateName = 'Maddi Elordi';
+
         $user = User::query()->firstOrCreate(
             ['email' => 'maddielo@gmail.com'],
             [
-                'name' => 'maddie elordi',
+                'name' => $candidateName,
                 'password' => bcrypt('password123'),
                 'role' => 'kandidat',
             ]
         );
 
-        if ($user->name !== 'maddie elordi') {
-            $user->forceFill(['name' => 'maddie elordi'])->save();
+        if ($user->name !== $candidateName) {
+            $user->forceFill(['name' => $candidateName])->save();
         }
 
         $profile = CandidateProfile::query()->firstOrCreate(
             ['user_id' => $user->id],
             [
-                'full_name' => 'maddie elordi',
+                'full_name' => $candidateName,
                 'headline' => 'Mahasiswa Sistem Informasi & Digital Marketing',
                 'university' => 'Telkom University',
                 'major' => 'Sistem Informasi',
                 'city' => 'Bandung',
-                'summary' => 'Profil kandidat maddie elordi untuk pengujian PBI-38.',
+                'summary' => 'Profil kandidat Maddi Elordi untuk pengujian PBI-38.',
             ]
         );
+
+        if ($profile->full_name !== $candidateName) {
+            $profile->forceFill(['full_name' => $candidateName])->save();
+        }
 
         return [$user, $profile];
     }
 
     /**
-     * Menyiapkan kesepakatan untuk maddie elordi dengan detail sesuai mockup.
+     * Menyiapkan kesepakatan untuk Maddi Elordi dengan detail sesuai skenario PBI-38.
      *
      * @return array{0: User, 1: Agreement}
      */
     protected function buildMaddieAgreement(
         string $agreementStatus,
-        string $umkmName = 'Kopi Nusantara',
+        string $umkmName = 'Sweet Crumbs Bakery',
         string $projectTitle = 'Redesain Katalog Digital & Label Kemasan'
     ): array {
         [$candidateUser, $candidateProfile] = $this->getOrCreateMaddieElordi();
 
         $umkmUser = User::query()->firstOrCreate(
-            ['email' => 'umkm.kopinusantara@proyekkita.test'],
+            ['email' => 'umkm.sweetcrumbs@proyekkita.test'],
             [
                 'name' => 'Rina Kartika',
                 'password' => bcrypt('password123'),
@@ -81,7 +87,7 @@ trait MaddieElordiEvaluationScenario
             [
                 'user_id' => $umkmUser->id,
                 'business_field' => 'Kuliner & Minuman',
-                'description' => 'Profil UMKM Kopi Nusantara untuk pengujian PBI-38.',
+                'description' => "Profil UMKM {$umkmName} untuk pengujian PBI-38.",
                 'contact_phone' => '081234567890',
                 'city' => 'Bandung',
                 'address' => 'Jl. Cihampelas No. 112, Bandung',
@@ -89,6 +95,10 @@ trait MaddieElordiEvaluationScenario
                 'verified_at' => now(),
             ]
         );
+
+        if ((int) $umkmProfile->user_id !== (int) $umkmUser->id) {
+            $umkmProfile->forceFill(['user_id' => $umkmUser->id])->save();
+        }
 
         $category = Category::query()->firstOrCreate(
             ['name' => 'Desain & Konten']

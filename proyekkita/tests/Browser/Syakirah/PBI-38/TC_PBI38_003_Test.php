@@ -17,7 +17,7 @@ class TC_PBI38_003_Test extends DuskTestCase
         $this->browse(function (Browser $browser) {
             [$candidateUser, $agreement] = $this->buildMaddieAgreement(
                 $this->completedAgreementStatus(),
-                'Kopi Nusantara',
+                'Sweet Crumbs Bakery',
                 'Redesain Katalog Digital & Label Kemasan'
             );
 
@@ -36,9 +36,10 @@ class TC_PBI38_003_Test extends DuskTestCase
             ");
 
             $this->slowPause($browser, 2)
-                ->assertSee('maddie elordi')
+                ->assertSee('Maddi Elordi')
                 ->assertSee('Evaluasi UMKM')
-                ->assertSee('Kopi Nusantara')
+                ->assertSee('Sweet Crumbs Bakery')
+                ->assertMissing('[dusk="evaluation-readonly"]')
                 ->type('comment', 'Brief jelas sejak awal, umpan balik revisi spesifik, dan pembayaran setiap termin tepat waktu.');
 
             $browser->script("
@@ -48,7 +49,8 @@ class TC_PBI38_003_Test extends DuskTestCase
             $this->slowPause($browser, 2)
                 ->press('Kirim Evaluasi')
                 ->waitForText('Evaluasi UMKM berhasil dikirim.', 10)
-                ->assertSee('Evaluasi Sudah Terkirim');
+                ->assertPresent('[dusk="evaluation-readonly"]')
+                ->assertDontSee('Kirim Evaluasi');
 
             $this->slowPause($browser, 2);
             $this->assertSame(1, Evaluation::query()->count());
@@ -56,13 +58,13 @@ class TC_PBI38_003_Test extends DuskTestCase
             $browser->refresh();
 
             $this->slowPause($browser, 2)
-                ->assertSee('Evaluasi Sudah Terkirim')
+                ->assertPresent('[dusk="evaluation-readonly"]')
                 ->assertDontSee('Kirim Evaluasi');
 
             $browser->visit($url);
 
             $this->slowPause($browser, 2)
-                ->assertSee('Evaluasi Sudah Terkirim')
+                ->assertPresent('[dusk="evaluation-readonly"]')
                 ->assertDontSee('Kirim Evaluasi');
 
             $this->assertSame(1, Evaluation::query()->count());

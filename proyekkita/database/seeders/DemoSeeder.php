@@ -24,14 +24,14 @@ class DemoSeeder extends Seeder
             'name' => 'Rina Kartika', 'password' => 'password', 'role' => UserRole::Umkm,
         ]);
         $umkm = $umkmUser->umkmProfile()->updateOrCreate([], [
-            'business_name' => 'Kopi Nusantara',
-            'description' => 'Kedai dan roastery kopi lokal di Bandung yang menjual biji kopi Nusantara kemasan 200 g dan 1 kg.',
-            'business_field' => 'Kuliner & Minuman',
+            'business_name' => 'Sweet Crumbs Bakery',
+            'description' => 'Bakery dan toko kue artisan lokal di Bandung yang menyediakan roti sourdough, pastry, dan kue kemasan.',
+            'business_field' => 'Kuliner & Bakery',
             'contact_phone' => '0812-2045-7781',
             'city' => 'Bandung',
             'address' => 'Jl. Cihampelas No. 112, Kec. Coblong, Kota Bandung, Jawa Barat 40131',
             'nib' => '9120304567812',
-            'business_link' => 'instagram.com/kopinusantara.bdg',
+            'business_link' => 'instagram.com/sweetcrumbs.bdg',
             'verification_status' => VerificationStatus::Verified,
             'verified_at' => now(),
         ]);
@@ -88,7 +88,7 @@ class DemoSeeder extends Seeder
         // Proyek yang sudah dipublikasikan dengan skema pembayaran 2 termin
         $project = $umkm->projects()->updateOrCreate(['title' => 'Redesain Katalog Digital & Label Kemasan'], [
             'category_id' => Category::where('name', 'Desain Grafis & Branding')->value('id'),
-            'description' => 'Memperbarui label kemasan tiga varian biji kopi dan menyusun katalog produk digital berformat PDF.',
+            'description' => 'Memperbarui label kemasan tiga varian produk bakery dan menyusun katalog produk digital berformat PDF.',
             'expected_output' => "Desain label kemasan 3 SKU siap cetak\nKatalog produk digital 8 halaman (PDF)\nFile sumber Figma",
             'application_deadline' => now()->addDays(16)->toDateString(),
             'target_completion_date' => now()->addDays(41)->toDateString(),
