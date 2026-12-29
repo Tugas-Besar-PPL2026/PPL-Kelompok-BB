@@ -33,7 +33,7 @@ class TC_PBI38_001_Test extends DuskTestCase
                 ->assertSee('UMKM Terverifikasi')
                 ->assertSee('Redesain Katalog Digital & Label Kemasan')
                 ->assertSee('Selesai')
-                ->assertSee('5 - Sangat baik')
+                ->assertSee('Belum dipilih')
                 ->assertSee('Skala 1–5.')
                 ->assertSee('Opsional, ditampilkan bersama rating.')
                 ->assertSee('Evaluasi hanya dapat diberikan satu kali untuk setiap kesepakatan dan tidak dapat diubah atau dihapus setelah dikirim.')
@@ -51,6 +51,7 @@ class TC_PBI38_001_Test extends DuskTestCase
             ");
 
             $this->slowPause($browser, 2)
+                ->assertSee('5 - Sangat baik')
                 ->type('comment', 'Brief jelas sejak awal, umpan balik revisi spesifik, dan pembayaran setiap termin tepat waktu.');
 
             $browser->script("

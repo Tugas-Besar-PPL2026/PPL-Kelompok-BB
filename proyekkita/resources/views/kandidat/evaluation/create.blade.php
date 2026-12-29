@@ -13,8 +13,8 @@
 
     $agreementModel = $agreement ?? null;
     $isReadOnly = (bool) ($isReadOnly ?? false);
-    $selectedRating = (int) old('rating', $existingEvaluation->rating ?? 5);
-    $selectedRating = max(1, min(5, $selectedRating));
+    $selectedRating = (int) old('rating', $existingEvaluation->rating ?? 0);
+    $selectedRating = max(0, min(5, $selectedRating));
     $commentValue = old('comment', $existingEvaluation->comment ?? '');
 
     $umkmName = data_get($agreementModel, 'umkm_name')
@@ -121,6 +121,7 @@
     .ev-star-opt input { position: absolute; opacity: 0; pointer-events: none; }
     .ev-star-svg { width: 30px; height: 30px; display: block; transition: color 0.15s ease; }
     .ev-star-on { color: #f59e0b; }
+    .ev-star-opt:hover .ev-star-svg { color: #d97706; }
     .ev-star-off { color: #cbd5e1; }
     .ev-rating-txt { font-size: 13px; font-weight: 700; color: #0f172a; margin-left: 8px; }
 
@@ -227,14 +228,14 @@
                         </div>
 
                         <span class="ev-badge">
-                            <i data-lucide="check" class="ic" width="14" height="14"></i>
+                            <i data-lucide="flag" class="ic" width="14" height="14"></i>
                             <span>Selesai</span>
                         </span>
                     </div>
 
                     <div class="ev-card ev-form-card" @if ($isReadOnly) dusk="evaluation-readonly" @endif>
                         <div class="ev-form-head">
-                            <i data-lucide="star" class="ic" width="17" height="17" style="color:#334155"></i>
+                            <i data-lucide="star" class="ic" width="17" height="17" style="color:#2563eb"></i>
                             <h2>Evaluasi UMKM</h2>
                         </div>
 
@@ -253,13 +254,17 @@
                                                 {{ $selectedRating === $i ? 'checked' : '' }}
                                                 {{ $isReadOnly ? 'disabled' : '' }}
                                             >
-                                            <svg class="ev-star-svg {{ $i <= $selectedRating ? 'ev-star-on' : 'ev-star-off' }}" fill="currentColor" viewBox="0 0 24 24">
+                                            <svg class="ev-star-svg {{ ($selectedRating > 0 && $i <= $selectedRating) ? 'ev-star-on' : 'ev-star-off' }}" fill="currentColor" viewBox="0 0 24 24">
                                                 <path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
                                             </svg>
                                         </label>
                                     @endfor
                                     <span id="rating-label" class="ev-rating-txt">
-                                        {{ $selectedRating }} - {{ $ratingLabels[$selectedRating] ?? '' }}
+                                        @if ($selectedRating > 0)
+                                            {{ $selectedRating }} - {{ $ratingLabels[$selectedRating] ?? '' }}
+                                        @else
+                                            Belum dipilih
+                                        @endif
                                     </span>
                                 </div>
                                 <div class="ev-hint">Skala 1–5.</div>
@@ -345,12 +350,15 @@
                 const val = Number(opt.dataset.starValue);
                 const icon = opt.querySelector('.ev-star-svg');
                 if (icon) {
-                    icon.classList.toggle('ev-star-on', val <= activeValue);
-                    icon.classList.toggle('ev-star-off', val > activeValue);
+                    const isOn = activeValue > 0 && val <= activeValue;
+                    icon.classList.toggle('ev-star-on', isOn);
+                    icon.classList.toggle('ev-star-off', !isOn);
                 }
             });
-            if (labelEl && labels[activeValue]) {
-                labelEl.textContent = `${activeValue} - ${labels[activeValue]}`;
+            if (labelEl) {
+                labelEl.textContent = (activeValue > 0 && labels[activeValue])
+                    ? `${activeValue} - ${labels[activeValue]}`
+                    : 'Belum dipilih';
             }
         }
 
