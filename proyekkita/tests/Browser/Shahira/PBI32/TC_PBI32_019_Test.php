@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI32;
+namespace Tests\Browser\Shahira\PBI32;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,15 +14,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-019 (sheet PBI-32, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Tombol 'Tinjau Hasil' pada detail pelamar.
+ * TC-PBI32-019 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Tombol 'Tinjau Hasil' pada detail pelamar.
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi; UMKM default membuat & mengajukan proyek, Admin memoderasi,
- *      kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   2. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E dan PeninjauanHasilE2E.
- *   3. Penyerahan Versi 1 (PBI-31), keputusan UMKM (PBI-32), dan versi perbaikan (PBI-33) dibuat lewat UI.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 2.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi32')]
@@ -42,8 +36,6 @@ class TC_PBI32_019_Test extends DuskTestCase
      */
     public function test_TC_PBI32_019_tombol_tinjau_hasil_di_detail_pelamar(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI32-019');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC019');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC32-019');
@@ -60,6 +52,16 @@ class TC_PBI32_019_Test extends DuskTestCase
             $aktif = $browser->script("return [...document.querySelectorAll('a.mi.on')].map(a => a.textContent.trim());")[0];
             $this->assertContains('Kesepakatan & Progres', $aktif);
 
+            $id = $k['Utama']['kesepakatan'];
+            $browser->visitRoute('umkm.kesepakatan.index', ['status' => 'active'])->waitFor('@tab-active');
+            while (! $browser->element("@tinjau-kesepakatan-{$id}") && $browser->element('a[rel="next"]')) {
+                $this->tandaiHalamanLama($browser);
+                $browser->click('a[rel="next"]');
+                $this->tungguHalamanBaru($browser);
+            }
+            $browser->waitFor("@tinjau-kesepakatan-{$id}")->click("@tinjau-kesepakatan-{$id}")
+                ->waitFor('@halaman-tinjau')->assertPathIs($this->urlTinjau($id))
+                ->assertSeeIn('@judul-proyek', $k['Utama']['judul']);
             $this->bukaSeleksiProyek($browser, $proyekTanpa);
             $this->tandaiHalamanLama($browser);
             $browser->click("@lihat-pelamar-{$lamaranTanpa}");

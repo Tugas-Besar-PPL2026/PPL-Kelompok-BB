@@ -133,12 +133,16 @@ class SubmissionPresenter
         $running = in_array($agreement->status, [AgreementStatus::Active, AgreementStatus::Completed], true);
         $progress = $agreement->progressUpdates()->first();
         $review = $this->reviewStage($latest);
+        $paymentStage = $agreement->isActive() && $latest?->status === SubmissionStatus::Approved;
+        if (! $running) {
+            $review[1] = 'todo';
+        }
 
         return [
             [
                 'label' => 'Kesepakatan aktif',
                 'note' => $agreement->approved_at ? 'Disetujui '.SelectionPresenter::date($agreement->approved_at) : $agreement->status->label(),
-                'state' => $running ? 'done' : 'current',
+                'state' => $running ? 'done' : 'todo',
             ],
             [
                 'label' => 'Pengerjaan',
@@ -146,7 +150,11 @@ class SubmissionPresenter
                 'state' => $latest !== null || $completed ? 'done' : ($running ? 'current' : 'todo'),
             ],
             ['label' => 'Peninjauan hasil', 'note' => $review[0], 'state' => $review[1]],
-            ['label' => 'Pembayaran', 'note' => $completed ? 'Selesai' : 'Menunggu tahapan sebelumnya', 'state' => $completed ? 'done' : 'todo'],
+            [
+                'label' => 'Pembayaran',
+                'note' => $completed ? 'Selesai' : ($paymentStage ? 'Periksa status termin' : 'Menunggu tahapan sebelumnya'),
+                'state' => $completed ? 'done' : ($paymentStage ? 'current' : 'todo'),
+            ],
             ['label' => 'Selesai', 'note' => $completed ? 'Kesepakatan selesai' : 'Menunggu tahapan sebelumnya', 'state' => $completed ? 'done' : 'todo'],
         ];
     }

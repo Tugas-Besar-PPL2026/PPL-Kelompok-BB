@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI32;
+namespace Tests\Browser\Shahira\PBI32;
 
 use Carbon\Carbon;
 use Laravel\Dusk\Browser;
@@ -15,15 +15,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-017 (sheet PBI-32, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Riwayat dua versi dengan catatan revisi dan versi terbaru.
+ * TC-PBI32-017 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Riwayat dua versi dengan catatan revisi dan versi terbaru.
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi; UMKM default membuat & mengajukan proyek, Admin memoderasi,
- *      kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   2. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E dan PeninjauanHasilE2E.
- *   3. Penyerahan Versi 1 (PBI-31), keputusan UMKM (PBI-32), dan versi perbaikan (PBI-33) dibuat lewat UI.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 2.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi32')]
@@ -43,8 +37,6 @@ class TC_PBI32_017_Test extends DuskTestCase
      */
     public function test_TC_PBI32_017_riwayat_versi_tabel_dan_versi_terbaru(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI32-017');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC017');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC32-017');
@@ -69,6 +61,9 @@ class TC_PBI32_017_Test extends DuskTestCase
                 ->assertSeeIn('@catatan-baris-1', 'Warna label terlalu gelap')
                 ->assertSeeIn('@baris-versi-1', Carbon::parse($rows[0]->submitted_at, 'UTC')->timezone('Asia/Jakarta')->locale('id')->translatedFormat('j M Y'))
                 ->assertSeeIn('@kuota-revisi-umkm', '1 dari 2');
+            $browser->click('[dusk="arsip-1"] summary')->waitFor('[dusk="arsip-1"] a')
+                ->assertSeeIn('@arsip-1', 'Katalog dan label versi pertama.')
+                ->assertAttribute('[dusk="arsip-1"] a', 'href', url($this->urlBerkasUmkm($id, (int) $rows[0]->id)));
             $urutan = $browser->script(
                 "return [...document.querySelectorAll('[dusk^=\"baris-versi-\"]')].map(e => e.getAttribute('dusk'));"
             )[0];

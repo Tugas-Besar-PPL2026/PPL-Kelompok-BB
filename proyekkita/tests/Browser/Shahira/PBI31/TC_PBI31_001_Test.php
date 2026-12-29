@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI31;
+namespace Tests\Browser\Shahira\PBI31;
 
 use Illuminate\Support\Facades\Storage;
 use Laravel\Dusk\Browser;
@@ -14,15 +14,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-001 (sheet PBI-31, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Kandidat menyerahkan Versi 1 berisi berkas PDF, tautan, dan deskripsi valid.
+ * TC-PBI31-001 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Kandidat menyerahkan Versi 1 berisi berkas PDF, tautan, dan deskripsi valid.
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi (isi data diri dan keterampilan lewat UI).
- *   2. UMKM default membuat & mengajukan proyek, Admin memoderasi, kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   3. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E untuk daftar simulasi.
- *   4. Kandidat login lewat /login, membuka Lamaran Saya -> Penyerahan Hasil, lalu langkah sesuai Excel lewat Chrome.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 3.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi31')]
@@ -35,14 +29,13 @@ class TC_PBI31_001_Test extends DuskTestCase
     use MenjagaDatabaseE2E;
     use PersiapanLamaranE2E;
     use PersiapanPenyerahanE2E;
+    
 
     /**
      * TC-PBI31-001 - Kandidat menyerahkan Versi 1 berisi berkas PDF, tautan, dan deskripsi valid.
      */
     public function test_TC_PBI31_001_menyerahkan_versi_1_berkas_pdf_tautan_deskripsi(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI31-001');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC001');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC31-001');

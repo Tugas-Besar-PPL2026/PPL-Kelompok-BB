@@ -16,10 +16,8 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * [PBI-31 / FR-14] Kandidat menyerahkan hasil pekerjaan (Versi 1) dan melihat Riwayat Versi.
- *
- * Peninjauan oleh UMKM (PBI-32) dan pengiriman versi perbaikan (PBI-33) bukan bagian dari controller ini;
- * keduanya memakai ulang SubmissionService, SubmissionFileService, SubmissionPresenter, dan SubmissionPolicy.
+ * [PBI-31/33] Kandidat menyerahkan versi awal dan perbaikan serta membaca riwayat.
+ * Keputusan UMKM ditangani SubmissionReviewController.
  * Kesepakatan atau versi milik kandidat lain menghasilkan 404 agar keberadaannya tidak terungkap (BR-31-02).
  */
 class SubmissionController extends Controller
@@ -48,6 +46,7 @@ class SubmissionController extends Controller
                 $request->descriptionText(),
                 $request->resultLink(),
                 $request->uploadedFile(),
+                $request->validated('previous_submission_id'),
             );
         } catch (SubmissionNotAllowedException $e) {
             return $back->with('error', $e->getMessage())->withInput($request->except('file'));

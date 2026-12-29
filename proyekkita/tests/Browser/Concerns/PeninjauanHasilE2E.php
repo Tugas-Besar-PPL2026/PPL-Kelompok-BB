@@ -9,8 +9,6 @@ use Laravel\Dusk\Browser;
  *
  * Melengkapi PersiapanPenyerahanE2E (PBI-31). Seluruh keputusan UMKM (setuju / minta revisi) dibuat lewat UI
  * halaman Tinjau Hasil, sehingga precondition PBI-33 (revisi diminta) TIDAK lagi disimulasikan di database.
- * Simulasi database yang tersisa sama dengan PBI-31: baris kesepakatan (PBI-24/25 belum ada), perubahan status
- * kesepakatan oleh pihak lain, trigger kegagalan database, dan penghapusan berkas dari disk.
  */
 trait PeninjauanHasilE2E
 {
@@ -51,7 +49,7 @@ trait PeninjauanHasilE2E
 
     /**
      * UMKM (sudah login) membuka Tinjau Hasil lewat menu Seleksi Kandidat -> pilih proyek -> Lihat pelamar -> "Tinjau Hasil".
-     * Daftar/detail kesepakatan UMKM (PBI-26) belum ada, sehingga detail pelamar menjadi pintu masuk sementara.
+     * Jalur Detail Pelamar tetap diuji di samping akses dari daftar dan detail kesepakatan.
      *
      * @param  array{judul: string, proyek: int, lamaran: int, kesepakatan: int}  $kesepakatan
      */
