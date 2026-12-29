@@ -35,9 +35,12 @@ class SubmissionFileService
         $extension = strtolower((string) $file->getClientOriginalExtension());
         $base = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'hasil-pekerjaan';
         $directory = self::DIRECTORY.'/'.$agreement->getKey().'/v'.$version;
+        // Sisakan ruang untuk garis miring, akhiran unik dan ekstensi di kolom VARCHAR(255).
+        $maxBase = 255 - strlen($directory) - strlen($extension) - 9;
+        $base = rtrim(mb_strcut($base, 0, $maxBase, 'UTF-8'), '-');
         $name = $base.'.'.$extension;
 
-        if (Storage::disk(self::DISK)->exists($directory.'/'.$name)) {
+        while (Storage::disk(self::DISK)->exists($directory.'/'.$name)) {
             $name = $base.'-'.Str::lower(Str::random(6)).'.'.$extension;
         }
 
@@ -58,9 +61,14 @@ class SubmissionFileService
     public function locateFile(Submission $submission): ?array
     {
         $path = (string) $submission->file_path;
-        $disk = Storage::disk(self::DISK);
+        $folder = self::DIRECTORY.'/'.$submission->agreement_id.'/v'.$submission->version_number;
+        if ($path !== $folder.'/'.basename($path) || str_contains($path, '\\')
+            || str_contains($path, '..') || in_array(basename($path), ['', '.'], true)) {
+            return null;
+        }
 
-        if ($path === '' || str_contains($path, '..') || ! $disk->exists($path)) {
+        $disk = Storage::disk(self::DISK);
+        if (! $disk->fileExists($path)) {
             return null;
         }
 

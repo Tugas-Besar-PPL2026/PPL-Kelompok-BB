@@ -40,7 +40,6 @@
     .rv-item .rv-note{margin-top:8px;padding:8px 10px;border-radius:8px;background:#FFF8EA;border:1px solid #F6DDA6;font-size:13px;white-space:pre-line}
 
     /* ----- PBI-32: tinjau hasil (UMKM) ----- */
-    .tr-stack{display:grid;gap:18px}
     .tr-item{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px}
     .tr-item .fi{width:36px;height:36px;border-radius:8px;background:#EEF1FF;color:var(--pri);display:flex;align-items:center;justify-content:center;flex:none}
     .tr-item .nm{font-weight:600;font-size:13.5px;word-break:break-all}
@@ -62,4 +61,59 @@
     .tr-table td.nt{white-space:pre-line;font-size:12.5px;max-width:240px}
     @media (max-width:900px){.ps-steps{grid-template-columns:1fr 1fr}}
     @media (max-width:640px){.ps-steps{grid-template-columns:1fr}.ps-title{font-size:18px}}
+    .ps-page{overflow-wrap:anywhere}
+    .ps-page #form-penyerahan,.ps-page #panel-keputusan{scroll-margin-top:96px}
+    .ps-page .tr-jump{display:none}
+    @media(max-width:900px){.ps-page .tr-jump{display:inline-block;margin-bottom:12px;color:var(--pri);font-weight:600}}
+    .ps-page .crumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+    .ps-page .crumb a,.tr-archive a,.tr-archive summary{color:var(--pri);cursor:pointer}
+    .ps-page a:hover,.tr-archive summary:hover{text-decoration:underline}
+    .ps-page .ph h1{font-size:clamp(22px,3vw,28px);line-height:1.25;margin:0 0 6px}
+    .ps-page .ph p{font-size:14px;color:var(--mut);line-height:1.55;margin:0}
+    .ps-page .ps-grid>*,.ps-page .card,.ps-page .al>div{min-width:0}
+    .ps-page .ps-drop{position:relative;display:flex}
+    .ps-accessible-file{position:absolute;width:1px;height:1px;opacity:0}
+    .ps-drop:focus-within,.ps-page a:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
+    .tr-archive{margin-top:6px;max-width:24rem}
+    .tr-archive p{white-space:pre-line;margin:8px 0}
+    .tr-archive a{display:block;margin-top:6px}
+    .tr-mobile-label{display:none}
+    .ps-page .tr-table{overflow-wrap:normal}
+    .ps-page .tr-table .nt{white-space:normal;font-size:13px}
+    .ps-page .tr-table .nt>span,.tr-long-note p{white-space:pre-line}
+    .tr-long-note summary{cursor:pointer}
+    .tr-long-note summary span{color:var(--pri);font-weight:600}
+    .tr-long-note[open] .tr-note-preview,.tr-long-note[open] .tr-expand,.tr-long-note:not([open]) .tr-collapse{display:none}
+    .tr-long-note summary .tr-note-preview{color:inherit;font-weight:400}
+    .tr-long-note p{margin-top:6px}
+    .tr-history{overflow-x:auto}
+    .ps-page .rv-file .sub{word-break:normal}
+    .ps-page .rv-file{flex-wrap:wrap}
+    .ps-page .rv-file a{min-width:0}
+    .ps-page .tr-item a.go{padding:8px}
+    .ps-page .tr-item .nm{overflow-wrap:anywhere;word-break:normal}
+    .ps-page .tr-archive a{overflow-wrap:anywhere}
+    .ps-page .ps-actions .btn{max-width:100%}
+    .ps-page .tr-table .nt,.tr-archive{overflow-wrap:anywhere}
+    .ps-page .rv-note,.ps-page .tr-desc,.ps-page .rv-revnote{line-height:1.6}
+    @media(max-width:1000px){
+        .ps-page .ps-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+        .ps-page .ps-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-width:640px){
+        .ps-page .ps-steps{grid-template-columns:1fr;gap:10px}
+        .ps-page .ps-step .bar{display:none}
+        .ps-page .ps-step .nt{margin-top:1px}
+        .ps-page .btn{width:100%;justify-content:center}
+        .ps-page .ps-counter{flex-wrap:wrap}
+    }
+    @media(max-width:720px){
+        .ps-page .tr-table,.ps-page .tr-table tbody,.ps-page .tr-table td{display:block}
+        .ps-page .tr-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+        .ps-page .tr-table tr{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:14px 0;border-top:1px solid var(--line)}
+        .ps-page .tr-table td{border:0;padding:0;max-width:none;overflow-wrap:anywhere}
+        .ps-page .tr-mobile-label{display:inline;color:var(--mut)}
+        .ps-page b.tr-mobile-label{display:block;margin:4px 0;font-weight:600}
+        .ps-page .tr-archive{max-width:none}
+    }
 </style>

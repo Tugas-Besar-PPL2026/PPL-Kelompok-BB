@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI32;
+namespace Tests\Browser\Shahira\PBI32;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,15 +14,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-011 (sheet PBI-32, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Versi terakhir sudah Disetujui (A) atau sedang diperbaiki kandidat (B).
+ * TC-PBI32-011 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Versi terakhir sudah Disetujui (A) atau sedang diperbaiki kandidat (B).
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi; UMKM default membuat & mengajukan proyek, Admin memoderasi,
- *      kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   2. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E dan PeninjauanHasilE2E.
- *   3. Penyerahan Versi 1 (PBI-31), keputusan UMKM (PBI-32), dan versi perbaikan (PBI-33) dibuat lewat UI.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 2.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi32')]
@@ -42,8 +36,6 @@ class TC_PBI32_011_Test extends DuskTestCase
      */
     public function test_TC_PBI32_011_versi_sudah_disetujui_atau_sedang_diperbaiki(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI32-011');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC011');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B' => []], 'TC32-011');

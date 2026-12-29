@@ -44,16 +44,21 @@ class SubmissionService
      *
      * @throws SubmissionNotAllowedException bila aturan bisnis tidak terpenuhi atau penyimpanan gagal
      */
-    public function submit(Agreement $agreement, string $description, ?string $resultLink, ?UploadedFile $file): Submission
+    public function submit(
+        Agreement $agreement,
+        string $description,
+        ?string $resultLink,
+        ?UploadedFile $file,
+        ?int $previousId = null
+    ): Submission
     {
         $storedPath = null;
 
         try {
-            return DB::transaction(function () use ($agreement, $description, $resultLink, $file, &$storedPath) {
+            return DB::transaction(function () use ($agreement, $description, $resultLink, $file, $previousId, &$storedPath) {
                 $locked = Agreement::query()->whereKey($agreement->getKey())->lockForUpdate()->firstOrFail();
 
-                $this->ensureCanSubmit($locked);
-
+                $this->ensureCanSubmit($locked, $previousId);
                 $version = $this->nextVersion($locked);
 
                 if ($file !== null) {
@@ -89,13 +94,19 @@ class SubmissionService
     }
 
     /** @throws SubmissionNotAllowedException */
-    public function ensureCanSubmit(Agreement $agreement): void
+    public function ensureCanSubmit(Agreement $agreement, ?int $previousId = null): void
     {
-        $reason = $this->agreementBlockReason($agreement)
-            ?? $this->submissionBlockReason($this->latest($agreement));
-
+        $latest = $this->latest($agreement);
+        $reason = $this->agreementBlockReason($agreement) ?? $this->submissionBlockReason($latest);
         if ($reason !== null) {
             throw new SubmissionNotAllowedException($reason);
+        }
+
+        // Form lama di tab lain tidak boleh menjawab permintaan revisi yang lebih baru.
+        if ($previousId !== null && (int) $latest?->id !== $previousId) {
+            throw new SubmissionNotAllowedException(
+                'Versi sudah berubah. Baca catatan terbaru sebelum mengirim perbaikan.'
+            );
         }
     }
 

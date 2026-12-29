@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI31;
+namespace Tests\Browser\Shahira\PBI31;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
@@ -13,15 +13,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-011 (sheet PBI-31, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Ukuran berkas tepat 25 MB (A) dan 25 MB + 1 KB (B).
+ * TC-PBI31-011 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Ukuran berkas tepat 25 MB (A) dan 25 MB + 1 KB (B).
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi (isi data diri dan keterampilan lewat UI).
- *   2. UMKM default membuat & mengajukan proyek, Admin memoderasi, kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   3. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E untuk daftar simulasi.
- *   4. Kandidat login lewat /login, membuka Lamaran Saya -> Penyerahan Hasil, lalu langkah sesuai Excel lewat Chrome.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 3.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi31')]
@@ -40,8 +34,6 @@ class TC_PBI31_011_Test extends DuskTestCase
      */
     public function test_TC_PBI31_011_ukuran_berkas_25mb_diterima_dan_lebih_ditolak(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI31-011');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC011');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B' => []], 'TC31-011');
@@ -51,7 +43,11 @@ class TC_PBI31_011_Test extends DuskTestCase
             // A: 26.214.400 byte (25.600 KB)
             $this->bukaPenyerahanHasil($browser, $k['A']['judul']);
             $this->isiFormPenyerahan($browser, $this->berkasUji('besar.zip', 'zip', 25 * self::MB), null, 'Aset lengkap.');
+            $this->gantiNamaBerkasTerpilih($browser, str_repeat('a', 248).'.zip');
             $this->kirimPenyerahan($browser)->assertSee(self::MSG_SUKSES_V1);
+            $path = $this->penyerahanDb($k['A']['kesepakatan'])[0]->file_path;
+            $this->assertLessThanOrEqual(255, strlen($path));
+            $this->assertStringEndsWith('.zip', $path);
 
             // B: 25.601 KB
             $this->bukaPenyerahanHasil($browser, $k['B']['judul']);

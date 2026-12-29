@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI31;
+namespace Tests\Browser\Shahira\PBI31;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
@@ -10,18 +10,13 @@ use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
 use Tests\Browser\Concerns\PersiapanLamaranE2E;
 use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
+use Tests\Browser\Concerns\PeninjauanHasilE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-021 (sheet PBI-31, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Riwayat kosong dan beberapa versi dengan catatan UMKM (A); riwayat baca saja, versi tidak dapat diubah/dihapus (B).
+ * TC-PBI31-021 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Riwayat kosong dan beberapa versi dengan catatan UMKM (A); riwayat baca saja, versi tidak dapat diubah/dihapus (B).
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi (isi data diri dan keterampilan lewat UI).
- *   2. UMKM default membuat & mengajukan proyek, Admin memoderasi, kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   3. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E untuk daftar simulasi.
- *   4. Kandidat login lewat /login, membuka Lamaran Saya -> Penyerahan Hasil, lalu langkah sesuai Excel lewat Chrome.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 3.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi31')]
@@ -34,14 +29,13 @@ class TC_PBI31_021_Test extends DuskTestCase
     use MenjagaDatabaseE2E;
     use PersiapanLamaranE2E;
     use PersiapanPenyerahanE2E;
+    use PeninjauanHasilE2E;
 
     /**
      * TC-PBI31-021 - Riwayat kosong dan beberapa versi dengan catatan UMKM (A); riwayat baca saja, versi tidak dapat diubah/dihapus (B).
      */
     public function test_TC_PBI31_021_riwayat_versi_urut_dengan_catatan_dan_baca_saja(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI31-021');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC021');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B' => [], 'C' => []], 'TC31-021');
@@ -52,11 +46,12 @@ class TC_PBI31_021_Test extends DuskTestCase
             $this->bukaPenyerahanHasil($browser, $k['A']['judul'])
                 ->assertSeeIn('@riwayat-kosong', 'Belum ada hasil pekerjaan yang diserahkan.');
 
-            // A(ii): Versi 1 lewat UI, lalu revisi (PBI-32) dan Versi 2 (PBI-33) disimulasikan
+            // A(ii): Versi 1 lewat UI, lalu revisi (PBI-32) dan Versi 2 (PBI-33) lewat UI
             $this->serahkanVersi1LewatUi($browser, $k['B']['judul'], null, 'https://figma.com/file/v1', 'Versi pertama.');
-            $v1 = (int) $this->penyerahanDb($k['B']['kesepakatan'])[0]->id;
-            $this->simulasikanKeputusanPenyerahan($v1, 'revision_requested', 'Warna label terlalu gelap');
-            $this->simulasikanVersiPerbaikan($k['B']['kesepakatan'], 2, 'https://figma.com/file/v2', 'Warna label diperbaiki.');
+            $this->keluar($browser);
+            $this->umkmMemutuskanHasilLewatUi($browser, $k['B'], 'revision', 'Warna label terlalu gelap', 1);
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $this->kirimVersiPerbaikanLewatUi($browser, $k['B']['judul'], 2, null, 'https://figma.com/file/v2', 'Warna label diperbaiki.');
             $rows = $this->penyerahanDb($k['B']['kesepakatan']);
 
             $this->bukaPenyerahanHasil($browser, $k['B']['judul'])
@@ -73,8 +68,13 @@ class TC_PBI31_021_Test extends DuskTestCase
             // B: kesepakatan Selesai dengan Versi 1 Disetujui -> baca saja
             $this->serahkanVersi1LewatUi($browser, $k['C']['judul'], null, 'https://figma.com/file/final', 'Versi final.');
             $vc = $this->penyerahanDb($k['C']['kesepakatan'])[0];
-            $this->simulasikanKeputusanPenyerahan((int) $vc->id, 'approved');
-            $this->simulasikanStatusKesepakatan($k['C']['kesepakatan'], 'completed');
+            $this->keluar($browser);
+            $this->umkmMemutuskanHasilLewatUi($browser, $k['C'], 'approve', null, 1);
+            $ujiSelesai = $this->buktiTerminTersedia();
+            if ($ujiSelesai) {
+                $this->selesaikanLewatUi($browser, $kandidat, $k['C']['kesepakatan']);
+            }
+            $this->masukSebagaiKandidat($browser, $kandidat);
             $sebelum = (array) $this->penyerahanDb($k['C']['kesepakatan'])[0];
 
             $this->bukaPenyerahanHasil($browser, $k['C']['judul'])
@@ -97,6 +97,9 @@ class TC_PBI31_021_Test extends DuskTestCase
             }
 
             $this->assertSame($sebelum, (array) $this->penyerahanDb($k['C']['kesepakatan'])[0], 'Data Versi 1 tidak boleh berubah.');
+            if (! $ujiSelesai) {
+                $this->markTestIncomplete('Riwayat diperiksa setelah persetujuan. Status Selesai memerlukan DUSK_BUKTI_TERMIN.');
+            }
         });
     }
 }

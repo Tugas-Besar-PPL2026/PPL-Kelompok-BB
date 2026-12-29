@@ -156,6 +156,10 @@
                                     >
                                         Buka
                                     </a>
+                                    @if ($item->status === AgreementStatus::Active)
+                                        <a class="btn ob sm" href="{{ route('umkm.kesepakatan.tinjau.index', $item) }}"
+                                           dusk="tinjau-kesepakatan-{{ $item->id }}">Tinjau Hasil</a>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -181,7 +185,7 @@
                         @endif
 
                         @if ($items->hasMorePages())
-                            <a href="{{ $items->nextPageUrl() }}" class="btn o sm">
+                            <a rel="next" href="{{ $items->nextPageUrl() }}" class="btn o sm">
                                 Berikutnya
                             </a>
                         @else

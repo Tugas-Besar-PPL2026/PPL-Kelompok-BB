@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI31;
+namespace Tests\Browser\Shahira\PBI31;
 
 use Illuminate\Support\Facades\Route;
 use Laravel\Dusk\Browser;
@@ -14,15 +14,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-025 (sheet PBI-31, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Navigasi dan konsumsi data oleh PBI terkait.
+ * TC-PBI31-025 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Navigasi dan konsumsi data oleh PBI terkait.
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi (isi data diri dan keterampilan lewat UI).
- *   2. UMKM default membuat & mengajukan proyek, Admin memoderasi, kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   3. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E untuk daftar simulasi.
- *   4. Kandidat login lewat /login, membuka Lamaran Saya -> Penyerahan Hasil, lalu langkah sesuai Excel lewat Chrome.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 3.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi31')]
@@ -41,39 +35,44 @@ class TC_PBI31_025_Test extends DuskTestCase
      */
     public function test_TC_PBI31_025_integrasi_navigasi_dan_unduhan_umkm(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI31-025');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC025');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC31-025');
             $id = $k['Utama']['kesepakatan'];
 
-            // Navigasi kandidat ke Penyerahan Hasil. Detail kesepakatan (PBI-26) belum ada, sehingga pintu masuk
-            // yang tersedia adalah tombol "Penyerahan Hasil" pada kartu Lamaran Saya.
             $this->masukSebagaiKandidat($browser, $kandidat);
-            $this->serahkanVersi1LewatUi($browser, $k['Utama']['judul'], $this->berkasUji('katalog_integrasi.pdf', 'pdf'), null, 'Hasil akhir.');
+            $this->klikTautan($browser, 'Kesepakatan & Progres')
+                ->waitFor("@kartu-kesepakatan-{$id}")->click("@kartu-kesepakatan-{$id}")
+                ->waitFor('@ke-penyerahan')
+                ->click('@ke-penyerahan')->waitFor('@form-penyerahan')
+                ->assertSeeIn('@judul-proyek', $k['Utama']['judul']);
+            $this->isiFormPenyerahan($browser, $this->berkasUji('katalog_integrasi.pdf', 'pdf'), null, 'Hasil akhir.');
+            $this->kirimPenyerahan($browser)->assertSee(self::MSG_SUKSES_V1);
             $browser->assertPathIs($this->urlPenyerahan($id));
+            $browser->click('@kembali-kesepakatan')->waitFor('@detail-kesepakatan')
+                ->assertPathIs("/kandidat/kesepakatan/{$id}");
             $sub = $this->penyerahanDb($id)[0];
             $this->keluar($browser);
 
-            if (! Route::has('umkm.kesepakatan.penyerahan.berkas')) {
-                $this->markTestIncomplete(
-                    'TC-PBI31-025: bagian UMKM membutuhkan route PBI-32 "umkm.kesepakatan.penyerahan.berkas" yang belum '
-                    .'diimplementasikan. Navigasi kandidat sudah diverifikasi; jalankan ulang setelah PBI-32 tersedia.'
-                );
-            }
-
+            $this->assertTrue(Route::has('umkm.kesepakatan.penyerahan.berkas'));
             $urlUmkm = route('umkm.kesepakatan.penyerahan.berkas', [$id, $sub->id], false);
 
             // UMKM pemilik proyek -> 200
             $this->masukSebagaiUmkm($browser);
+            $browser->visitRoute('umkm.kesepakatan.show', $id)->waitFor('@ke-tinjau-hasil')
+                ->click('@ke-tinjau-hasil')->waitFor('@unduh-berkas-terbaru')
+                ->assertPathIs("/umkm/kesepakatan/{$id}/tinjau")
+                ->assertSeeIn('@judul-proyek', $k['Utama']['judul'])
+                ->assertAttribute('@unduh-berkas-terbaru', 'href', url($urlUmkm))
+                ->click('@kembali-kesepakatan')->waitFor('@detail-kesepakatan')
+                ->assertPathIs("/umkm/kesepakatan/{$id}");
             $this->assertSame(200, $this->ambilLewatBrowser($browser, $urlUmkm)['status']);
             $this->keluar($browser);
 
-            // UMKM lain -> 403/404
+            // UMKM lain tidak boleh mengetahui keberadaan berkas.
             $kode = $this->kodeUnik();
             $this->daftar($browser, 'umkm', "UMKM Lain Dusk {$kode}", "dusk.umkm.lain.{$kode}@proyekkita.test", self::SANDI_E2E);
-            $this->assertContains($this->ambilLewatBrowser($browser, $urlUmkm)['status'], [403, 404]);
+            $this->assertSame(404, $this->ambilLewatBrowser($browser, $urlUmkm)['status']);
         });
     }
 }

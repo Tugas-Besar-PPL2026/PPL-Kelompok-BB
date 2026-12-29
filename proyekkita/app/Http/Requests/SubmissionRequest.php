@@ -75,6 +75,7 @@ class SubmissionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'previous_submission_id' => ['sometimes', 'integer', 'min:0'],
             'description' => ['required', 'string', 'max:'.self::MAX_DESCRIPTION],
             'result_link' => ['nullable', 'string', function (string $attribute, mixed $value, \Closure $fail) {
                 $url = SelectionPresenter::safeUrl(is_string($value) ? $value : null);
