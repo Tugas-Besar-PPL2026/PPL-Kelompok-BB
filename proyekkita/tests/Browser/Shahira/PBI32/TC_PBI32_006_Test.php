@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI32;
+namespace Tests\Browser\Shahira\PBI32;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,15 +14,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-006 (sheet PBI-32, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Catatan revisi 2001 karakter ditolak (A) dan 2000 karakter diterima (B).
+ * TC-PBI32-006 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Catatan revisi 2001 karakter ditolak (A) dan 2000 karakter diterima (B).
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi; UMKM default membuat & mengajukan proyek, Admin memoderasi,
- *      kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   2. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E dan PeninjauanHasilE2E.
- *   3. Penyerahan Versi 1 (PBI-31), keputusan UMKM (PBI-32), dan versi perbaikan (PBI-33) dibuat lewat UI.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 2.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi32')]
@@ -42,8 +36,6 @@ class TC_PBI32_006_Test extends DuskTestCase
      */
     public function test_TC_PBI32_006_batas_catatan_2001_ditolak_2000_diterima(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI32-006');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC006');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC32-006');
@@ -60,6 +52,8 @@ class TC_PBI32_006_Test extends DuskTestCase
 
             $this->simpanKeputusanTinjau($browser, 'revision', str_repeat('a', 2000))
                 ->assertSee($this->pesan(self::MSG_REVISI_TERKIRIM, ['v' => 1]));
+            $browser->click('[dusk="catatan-baris-1"] summary')
+                ->assertSeeIn('@catatan-baris-1', str_repeat('a', 2000));
             $this->assertSame(2000, mb_strlen($this->revisiDb((int) $v1->id)[0]->note));
         });
     }

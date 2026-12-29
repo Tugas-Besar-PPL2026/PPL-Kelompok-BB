@@ -138,11 +138,19 @@
                 <div>Isi kesepakatan tidak dapat diubah setelah dikirim kepada kandidat.</div>
             </div>
 
-            @if ($role === 'kandidat' && $status === AgreementStatus::Active && Route::has('kandidat.kesepakatan.penyerahan.index'))
+            @if ($role === 'kandidat' && in_array($status, [AgreementStatus::Active, AgreementStatus::Completed, AgreementStatus::Cancelled], true))
                 {{-- Integrasi PBI-31: halaman penyerahan hasil milik anggota lain, hanya ditautkan --}}
                 <div class="ks-btns">
                     <a href="{{ route('kandidat.kesepakatan.penyerahan.index', $agreement) }}" class="btn ob" dusk="ke-penyerahan">
-                        <i data-lucide="upload" class="ic" width="16" height="16"></i>Penyerahan Hasil
+                        <i data-lucide="upload" class="ic" width="16" height="16"></i>{{ $status === AgreementStatus::Active ? 'Penyerahan Hasil' : 'Riwayat Penyerahan' }}
+                    </a>
+                </div>
+            @endif
+
+            @if ($role === 'umkm' && in_array($status, [AgreementStatus::Active, AgreementStatus::Completed, AgreementStatus::Cancelled], true))
+                <div class="ks-btns">
+                    <a href="{{ route('umkm.kesepakatan.tinjau.index', $agreement) }}" class="btn ob" dusk="ke-tinjau-hasil">
+                        <i data-lucide="files" class="ic" width="16" height="16"></i>{{ $status === AgreementStatus::Active ? 'Tinjau Hasil' : 'Riwayat Hasil' }}
                     </a>
                 </div>
             @endif

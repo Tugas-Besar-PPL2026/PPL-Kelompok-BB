@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI32;
+namespace Tests\Browser\Shahira\PBI32;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,15 +14,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-012 (sheet PBI-32, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Dua keputusan dikirim berturut-turut (A) dan keputusan atas versi yang sudah berubah (B).
+ * TC-PBI32-012 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Dua keputusan dikirim berturut-turut (A) dan keputusan atas versi yang sudah berubah (B).
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi; UMKM default membuat & mengajukan proyek, Admin memoderasi,
- *      kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   2. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E dan PeninjauanHasilE2E.
- *   3. Penyerahan Versi 1 (PBI-31), keputusan UMKM (PBI-32), dan versi perbaikan (PBI-33) dibuat lewat UI.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 2.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi32')]
@@ -42,8 +36,6 @@ class TC_PBI32_012_Test extends DuskTestCase
      */
     public function test_TC_PBI32_012_keputusan_ganda_dan_versi_berubah_ditolak(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI32-012');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC012');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => [], 'B' => []], 'TC32-012');
@@ -79,7 +71,25 @@ class TC_PBI32_012_Test extends DuskTestCase
             $this->kirimKeputusanLangsung($browser, $k['B']['kesepakatan'], [['decision', 'approve'], ['submission_id', (string) $v1->id]])
                 ->waitFor('@halaman-tinjau')
                 ->assertSeeIn('.al.bad', self::MSG_VERSI_BERUBAH);
-            $this->assertSame('submitted', $this->penyerahanDb($k['B']['kesepakatan'])[0]->status);
+            $idB = $k['B']['kesepakatan'];
+            $lama = $this->penyerahanDb($idB)[0];
+            $this->assertSame('submitted', $lama->status);
+
+            // Versi lama dalam kesepakatan yang sama, setelah V2 dikirim melalui UI.
+            $this->simpanKeputusanTinjau($browser, 'revision', 'Perbaiki warna.');
+            $this->keluar($browser);
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $this->kirimVersiPerbaikanLewatUi($browser, $k['B']['judul'], 2, null, 'https://figma.com/file/v2', 'Warna diperbaiki.');
+            $this->keluar($browser);
+            $this->masukSebagaiUmkm($browser);
+            $this->bukaTinjauHasil($browser, $k['B']);
+            $this->kirimKeputusanLangsung($browser, $idB, [
+                ['decision', 'approve'], ['submission_id', (string) $lama->id],
+            ])->waitFor('@halaman-tinjau')->assertSeeIn('.al.bad', self::MSG_VERSI_BERUBAH)
+                ->assertRadioNotSelected('decision', 'approve');
+            $versi = $this->penyerahanDb($idB);
+            $this->assertSame(['revision_requested', 'submitted'], array_column($versi, 'status'));
+            $this->assertNull($versi[1]->reviewed_at);
         });
     }
 }

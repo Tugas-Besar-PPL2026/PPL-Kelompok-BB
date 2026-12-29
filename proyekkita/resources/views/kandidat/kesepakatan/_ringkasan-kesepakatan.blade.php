@@ -8,10 +8,10 @@
 
 <section class="card" dusk="ringkasan-kesepakatan">
     <div class="ps-head">
-        <span class="ps-code">{{ $code }}</span>
+        <span class="ps-code">{{ \App\Support\AgreementPresenter::code($agreement) }}</span>
         <span class="bd {{ $agreement->status->badge() }}" dusk="status-kesepakatan">{{ $agreement->status->label() }}</span>
         @if ($latest)
-            <span class="bd {{ $latest->status->badge() }}" dusk="status-penyerahan-terakhir">{{ $latest->status->label() }}</span>
+            <span class="bd {{ $latest->status->badge() }}" dusk="status-penyerahan-terakhir">Versi {{ $latest->version_number }} · {{ $latest->status->label() }}</span>
         @endif
     </div>
 

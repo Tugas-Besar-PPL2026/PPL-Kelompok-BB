@@ -1,8 +1,7 @@
 <?php
 
-namespace Tests\Browser\PBI31;
+namespace Tests\Browser\Shahira\PBI31;
 
-use Illuminate\Support\Facades\Storage;
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Browser\Concerns\AlurE2EProyekKita;
@@ -14,15 +13,9 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-022 (sheet PBI-31, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Akses route oleh UMKM, Admin, tamu, kandidat lain, ID tidak ada (A); akses berkas oleh pihak tidak berhak (B).
+ * TC-PBI31-022 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Akses route oleh UMKM, Admin, tamu, kandidat lain, ID tidak ada (A); akses berkas oleh pihak tidak berhak (B).
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi (isi data diri dan keterampilan lewat UI).
- *   2. UMKM default membuat & mengajukan proyek, Admin memoderasi, kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   3. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E untuk daftar simulasi.
- *   4. Kandidat login lewat /login, membuka Lamaran Saya -> Penyerahan Hasil, lalu langkah sesuai Excel lewat Chrome.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 3.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi31')]
@@ -41,8 +34,6 @@ class TC_PBI31_022_Test extends DuskTestCase
      */
     public function test_TC_PBI31_022_hak_akses_halaman_dan_berkas_penyerahan(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI31-022');
-
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC022');
             $rina = $this->siapkanKandidatTambahan($browser, 'PBI31 Rina');
@@ -81,6 +72,9 @@ class TC_PBI31_022_Test extends DuskTestCase
             $this->masukSebagaiKandidat($browser, $rina);
             $browser->visit($url);
             $this->assertHalamanGalat($browser, 404, 'Not Found');
+            $browser->visit('/kandidat/profil');
+            $this->kirimFormManipulasi($browser, 'POST', $url, $isian);
+            $this->assertHalamanGalat($browser, 404, 'Not Found');
             $browser->visit($this->urlBerkas($id1, (int) $sub1->id));
             $this->assertHalamanGalat($browser, 404, 'Not Found');
             $browser->visit('/kandidat/profil');
@@ -93,14 +87,16 @@ class TC_PBI31_022_Test extends DuskTestCase
             $browser->visit($this->urlBerkas($id1, (int) $sub2->id));
             $this->assertHalamanGalat($browser, 404, 'Not Found');
 
-            // B3: berkas hilang dari disk (simulasi kehilangan berkas penyimpanan)
-            Storage::disk('local')->delete($sub1->file_path);
-            $browser->visit($this->urlBerkas($id1, (int) $sub1->id));
-            $this->assertHalamanGalat($browser, 404, self::MSG_BERKAS_TIDAK_ADA);
-            $browser->visit($url)->waitFor('@halaman-penyerahan')->assertPresent('@berkas-hilang-1');
-
             $this->assertCount(1, $this->penyerahanDb($id1));
             $this->assertCount(1, $this->penyerahanDb($id2));
+            $hilang = $this->penyerahanTanpaBerkasFisik();
+            $browser->visit('/kandidat/profil');
+            $this->keluar($browser);
+            $this->masukSebagaiKandidat($browser, $this->kandidatDefault());
+            $browser->visit($this->urlBerkas((int) $hilang->agreement_id, (int) $hilang->id));
+            $this->assertHalamanGalat($browser, 404, self::MSG_BERKAS_TIDAK_ADA);
+            $browser->visit($this->urlPenyerahan((int) $hilang->agreement_id))
+                ->waitFor('@halaman-penyerahan')->assertPresent("@berkas-hilang-{$hilang->version_number}");
         });
     }
 }

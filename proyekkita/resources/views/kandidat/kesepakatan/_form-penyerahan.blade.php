@@ -38,6 +38,11 @@
             novalidate
         >
             @csrf
+            <input type="hidden" name="previous_submission_id" value="{{ $form['latest']?->id ?? 0 }}">
+            @error('previous_submission_id')
+                <div role="alert" class="hint err">Muat ulang halaman untuk memeriksa versi terbaru.</div>
+            @enderror
+            <p class="sub mb16">Lampirkan satu berkas, tautan, atau keduanya. Deskripsi wajib diisi.</p>
 
             <div class="fl mb16">
                 <label for="berkas_hasil">Berkas hasil pekerjaan</label>
@@ -51,10 +56,11 @@
                         name="file"
                         dusk="input-berkas"
                         accept=".pdf,.jpg,.jpeg,.png,.zip,application/pdf,image/jpeg,image/png,application/zip"
-                        style="display:none"
+                        class="ps-accessible-file"
                     >
                 </label>
 
+                <div class="hint" id="ps-drop-message" role="status"></div>
                 <div class="ps-file" id="ps-file" dusk="berkas-terpilih" hidden>
                     <div class="fi"><i data-lucide="file-text" class="ic" width="18" height="18"></i></div>
                     <div style="min-width:0">
@@ -80,7 +86,7 @@
                         type="text"
                         id="result_link"
                         name="result_link"
-                        value="{{ old('result_link') }}"
+                        value="{{ is_string(old('result_link')) ? old('result_link') : '' }}"
                         dusk="tautan-hasil"
                         placeholder="https://figma.com/file/..."
                         autocomplete="off"
@@ -100,7 +106,7 @@
                         rows="4"
                         dusk="deskripsi-hasil"
                         placeholder="{{ $isRevision ? 'Jelaskan perubahan yang dilakukan sesuai catatan revisi.' : 'Jelaskan isi hasil pekerjaan yang diserahkan.' }}"
-                    >{{ old('description') }}</textarea>
+                    >{{ is_string(old('description')) ? old('description') : '' }}</textarea>
                 </div>
                 <div class="ps-counter">
                     @error('description')
@@ -201,9 +207,14 @@
             if (window.lucide) window.lucide.createIcons();
         };
 
-        input.addEventListener('change', renderFile);
+        const dropMessage = document.getElementById('ps-drop-message');
+        input.addEventListener('change', () => {
+            dropMessage.textContent = '';
+            renderFile();
+        });
         removeBtn.addEventListener('click', () => {
             input.value = '';
+            dropMessage.textContent = '';
             renderFile();
         });
 
@@ -217,6 +228,8 @@
         }));
         drop.addEventListener('drop', e => {
             if (e.dataTransfer && e.dataTransfer.files.length) {
+                dropMessage.textContent = e.dataTransfer.files.length > 1
+                    ? 'Hanya berkas pertama yang dipilih. Gabungkan beberapa berkas dalam satu ZIP.' : '';
                 const one = new DataTransfer();
                 one.items.add(e.dataTransfer.files[0]);
                 input.files = one.files;

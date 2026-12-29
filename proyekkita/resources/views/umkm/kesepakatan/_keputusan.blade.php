@@ -5,10 +5,11 @@
 --}}
 @php
     $rules = \App\Http\Requests\SubmissionReviewRequest::class;
-    $oldDecision = old('decision');
+    $sameVersion = (string) $latestModel?->id === old('submission_id', (string) $latestModel?->id);
+    $oldDecision = $sameVersion ? old('decision') : null;
 @endphp
 
-<section class="card" dusk="panel-keputusan-tinjau">
+<section id="panel-keputusan" class="card" dusk="panel-keputusan-tinjau">
     <div class="ch">
         <i data-lucide="gavel" class="ic" width="18" height="18"></i>
         <h3>Keputusan Peninjauan</h3>
@@ -24,6 +25,9 @@
             <i data-lucide="info" class="ic" width="19" height="19"></i>
             <div>{{ $decision['message'] }}</div>
         </div>
+        @if ($agreement->isActive() && $latestModel?->status === \App\Enums\SubmissionStatus::Approved)
+            <a class="btn ob mt12" dusk="lanjut-pembayaran" href="{{ route('umkm.kesepakatan.pembayaran.index', $agreement) }}">Lihat pembayaran termin</a>
+        @endif
     @else
         @if ($errors->any())
             <div class="al bad mb16" dusk="galat-keputusan">
@@ -32,6 +36,9 @@
             </div>
         @endif
 
+        @error('submission_id')
+            <div class="hint err" role="alert">{{ $message }}</div>
+        @enderror
         <form method="POST" action="{{ route('umkm.kesepakatan.tinjau.store', $agreement) }}" id="form-keputusan" dusk="form-keputusan" novalidate>
             @csrf
             <input type="hidden" name="submission_id" value="{{ $latestModel->id }}">
@@ -43,7 +50,7 @@
 
             <label class="tr-opt {{ $revision['canRequest'] ? '' : 'off' }}" dusk="opsi-revisi">
                 <input type="radio" name="decision" value="revision" dusk="keputusan-revisi"
-                       @checked($oldDecision === 'revision') @disabled(! $revision['canRequest'])>
+                       @checked($revision['canRequest'] && $oldDecision === 'revision') @disabled(! $revision['canRequest'])>
                 <div>
                     <b>Minta revisi</b>
                     <span class="sub" dusk="keterangan-revisi">
@@ -60,10 +67,10 @@
             @enderror
 
             <div class="fl" style="margin-top:12px">
-                <label for="note">Catatan</label>
+                <label for="note">Catatan <span class="sub">· wajib untuk revisi</span></label>
                 <div class="in @error('note') err @enderror">
                     <textarea id="note" name="note" rows="4" dusk="catatan-keputusan"
-                              placeholder="Opsional saat menyetujui; wajib saat meminta revisi.">{{ old('note') }}</textarea>
+                              placeholder="Opsional saat menyetujui; wajib saat meminta revisi.">{{ $sameVersion && is_string(old('note')) ? old('note') : '' }}</textarea>
                 </div>
                 <div class="ps-counter">
                     @error('note')

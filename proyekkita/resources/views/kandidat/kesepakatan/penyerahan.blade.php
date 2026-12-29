@@ -18,18 +18,22 @@
 @endpush
 
 @section('content')
-    <div dusk="halaman-penyerahan">
-        <div class="crumb">
-            <span>Kesepakatan &amp; Progres</span>
+    <div class="ps-page" dusk="halaman-penyerahan">
+        <nav class="crumb" aria-label="Lokasi halaman">
+            <a href="{{ route('kandidat.kesepakatan.index') }}">Kesepakatan &amp; Progres</a>
             <i data-lucide="chevron-right" class="ic" width="13" height="13"></i>
-            <span>{{ $code }}</span>
+            @if ($agreement->status === \App\Enums\AgreementStatus::Draft)
+                <span>{{ \App\Support\AgreementPresenter::code($agreement) }}</span>
+            @else
+                <a dusk="kembali-kesepakatan" href="{{ route('kandidat.kesepakatan.show', $agreement) }}#detail-kesepakatan">{{ \App\Support\AgreementPresenter::code($agreement) }}</a>
+            @endif
             <i data-lucide="chevron-right" class="ic" width="13" height="13"></i>
             <span>Penyerahan Hasil</span>
-        </div>
+        </nav>
         <div class="ph">
             <div>
                 <h1>Penyerahan Hasil Pekerjaan</h1>
-                <p>Serahkan hasil sesuai kesepakatan. Setiap penyerahan diberi nomor versi.</p>
+                <p>{{ $form['canSubmit'] ? ($revision ? 'Baca catatan UMKM, lalu kirim perbaikan sebagai versi baru.' : 'Kirim hasil pekerjaan agar UMKM dapat meninjaunya.') : 'Lihat status, berkas, dan catatan UMKM pada riwayat versi.' }}</p>
             </div>
         </div>
 

@@ -7,21 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Dusk\Browser;
 
-/**
- * [PBI-31] Persiapan dan langkah E2E penyerahan hasil pekerjaan.
- *
- * Alur yang dibuat LEWAT UI (memakai helper existing AlurE2EProyekKita / PersiapanLamaranE2E):
- *   UMKM membuat & mengajukan proyek -> Admin memoderasi -> Kandidat melamar -> UMKM menerima kandidat.
- *
- * Simulasi database MINIMUM (dokumentasi exception), hanya untuk kondisi yang fiturnya belum ada di repository:
- *   - Baris agreements (status aktif/draf/terkirim/ditolak/selesai/dibatalkan): PBI-24/25 belum diimplementasikan.
- *   - Status/catatan revisi penyerahan (approved, revision_requested + revision_requests): PBI-32 belum ada.
- *   - Versi 2 penyerahan: PBI-33 belum ada.
- *   - Laporan progres: PBI-29 belum ada.
- *   - Pemicu (trigger) MySQL sementara untuk mensimulasikan kegagalan database saat menyimpan penyerahan.
- * Semua simulasi bersifat opt-in lewat DUSK_IZINKAN_SIMULASI_DB=true (sama dengan butuhSimulasiDb() PBI sebelumnya).
- * Alur yang diuji (membuka halaman, mengisi form, mengunggah, mengirim, melihat riwayat, mengunduh) selalu lewat browser.
- */
+/** PBI-31–33. Data skenario melalui antarmuka, database hanya untuk verifikasi. */
 trait PersiapanPenyerahanE2E
 {
     protected const MSG_SUKSES_V1 = 'Hasil pekerjaan Versi 1 berhasil diserahkan dan berstatus Menunggu Tinjauan.';
@@ -69,17 +55,163 @@ trait PersiapanPenyerahanE2E
     // Persiapan
     // ------------------------------------------------------------------
 
-    /**
-     * Membuat N kesepakatan milik $kandidat. Proyek, lamaran, dan penerimaan dibuat lewat UI; baris kesepakatan
-     * disimulasikan (PBI-24/25 belum ada). Diakhiri tanpa sesi login.
-     *
-     * @param  array<string, array<string, mixed>>  $rencana  label => kolom agreements yang ditimpa (mis. ['status' => 'draft'])
-     * @return array<string, array{judul: string, proyek: int, lamaran: int, kesepakatan: int}>
-     */
+    /** Pilih Chrome langsung agar pencarian browser bawaan proyek tidak memilih Brave. */
+    protected static function resolveBrowserBinary(): ?string
+    {
+        $path = env('DUSK_CHROME_BINARY');
+        if ($path && ! is_file($path)) {
+            throw new \RuntimeException('DUSK_CHROME_BINARY tidak ditemukan.');
+        }
+
+        return $path ?: null;
+    }
+
+    /** PBI-31–33 tidak boleh beralih ke SQLite walau server MySQL mati. */
+    protected static function configureDatabaseFallback(): void
+    {
+        $root = dirname(__DIR__, 3);
+        // Artisan Dusk mengganti .env selama proses. Membaca .env.dusk.local langsung
+        // dapat meloloskan PHPUnit yang sebenarnya masih memakai database manual.
+        $config = \Dotenv\Dotenv::createArrayBacked($root, '.env')->safeLoad();
+        if (($config['DB_CONNECTION'] ?? null) !== 'mysql'
+            || ($config['DB_DATABASE'] ?? null) !== 'proyekkita_dusk'
+            || ($config['DUSK_JEDA'] ?? null) !== '500'
+            || ! in_array($config['APP_ENV'] ?? null, ['local', 'testing', 'dusk'], true)) {
+            throw new \RuntimeException('Jalankan melalui artisan dusk dengan MySQL proyekkita_dusk dan DUSK_JEDA=500.');
+        }
+
+        $socket = @fsockopen($config['DB_HOST'] ?? '127.0.0.1', (int) ($config['DB_PORT'] ?? 3306), $errno, $error, 2);
+        if (! $socket) {
+            throw new \RuntimeException('MySQL proyekkita_dusk tidak terjangkau. SQLite tidak digunakan.');
+        }
+        fclose($socket);
+    }
+
+    /** Jangan gunakan ulang php artisan serve yang bisa masih terhubung ke DB manual. */
+    protected static function ensureLocalServerStarted(): void
+    {
+        if (! static::$serveProcess?->isRunning()) {
+            $socket = @fsockopen('127.0.0.1', 8000, $errno, $error, 0.3);
+            if (is_resource($socket)) {
+                fclose($socket);
+                throw new \RuntimeException('Port 8000 sedang digunakan. Hentikan server manual sebelum menjalankan Dusk.');
+            }
+        }
+        parent::ensureLocalServerStarted();
+        if (! static::$serveProcess?->isRunning()) {
+            throw new \RuntimeException('Server khusus Dusk gagal berjalan di port 8000.');
+        }
+    }
+
+    public function setUpPersiapanPenyerahanE2E(): void
+    {
+        if (! app()->environment(['local', 'testing', 'dusk']) || config('database.default') !== 'mysql'
+            || config('database.connections.mysql.database') !== 'proyekkita_dusk'
+            || (int) env('DUSK_JEDA') !== 500) {
+            throw new \RuntimeException('Konfigurasi Laravel berbeda dari Dusk. Periksa cache konfigurasi dan variabel sistem.');
+        }
+        if (! static::runningInSail() && ! in_array(rtrim(config('app.url'), '/'), ['http://127.0.0.1:8000', 'http://localhost:8000'], true)) {
+            throw new \RuntimeException('APP_URL harus mengarah ke server Dusk lokal di port 8000.');
+        }
+        $db = DB::connection();
+        if ($db->getDriverName() !== 'mysql' || $db->getDatabaseName() !== 'proyekkita_dusk'
+            || $db->selectOne('select database() as db', [], false)->db !== 'proyekkita_dusk') {
+            throw new \RuntimeException('Koneksi aktual atau jeda berbeda dari konfigurasi Dusk PBI-31–33.');
+        }
+        $this->duskStepPauseMs = (int) env('DUSK_JEDA');
+    }
+
+    /** Susun dan kirim lewat UI PBI-24. Kandidat menanggapi di PBI-25. */
+    private function buatKesepakatanDiBrowser(Browser $browser, array $kandidat, int $proyek, int $lamaran, array $opsi): int
+    {
+        $status = $opsi['status'] ?? 'active';
+        $this->assertContains($status, ['draft', 'sent', 'active', 'rejected']);
+        $this->masukSebagaiUmkm($browser);
+        $this->bukaSeleksiProyek($browser, $proyek)
+            ->waitFor("@lihat-pelamar-{$lamaran}")->click("@lihat-pelamar-{$lamaran}")
+            ->waitFor('@susun-kesepakatan')->press('@susun-kesepakatan')
+            ->waitFor('@form-kesepakatan');
+        $id = $this->idDariUrl($browser, '#/umkm/kesepakatan/(\d+)/susun#');
+        if ($status !== 'draft') {
+            $browser->type('@ruang-lingkup', 'Rancang katalog digital dan label untuk tiga varian produk.')
+                ->type('@hasil-diserahkan', 'Katalog PDF dan desain label siap cetak.')
+                ->type('@batas-revisi', (string) ($opsi['revision_limit'] ?? 2));
+            $browser->driver->executeScript("document.getElementById('deadline').value = arguments[0];", [
+                $opsi['deadline'] ?? Carbon::today()->addDays(30)->toDateString(),
+            ]);
+            $browser->press('@kirim-kesepakatan')->waitForLocation("/umkm/kesepakatan/{$id}")
+                ->waitFor('@detail-kesepakatan')->pause($this->duskStepPauseMs);
+        }
+        $this->keluar($browser);
+
+        if (in_array($status, ['active', 'rejected'], true)) {
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $browser->visitRoute('kandidat.kesepakatan.tanggapi', $id)->waitFor('@form-tanggapan');
+            if ($status === 'active') {
+                $browser->click('@opsi-setujui')->check('@pemahaman');
+            } else {
+                $browser->click('@opsi-tolak')->type('@alasan-penolakan', 'Tenggat tidak sesuai jadwal pengerjaan.');
+            }
+            $browser->press('@kirim-tanggapan')->waitFor('@detail-kesepakatan')->pause($this->duskStepPauseMs);
+            $this->keluar($browser);
+        }
+
+        $this->assertSame($status, DB::table('agreements')->where('id', $id)->where('application_id', $lamaran)->value('status'));
+        return $id;
+    }
+
+    /** Sesi pihak lain terpisah agar tab penyerahan/peninjauan tetap terbuka. */
+    protected function batalkanLewatUi(Browser $lain, array $kandidat, int $id): void
+    {
+        $this->masukSebagaiUmkm($lain);
+        $lain->visitRoute('umkm.kesepakatan.show', $id)->waitFor('@ajukan-pembatalan')
+            ->click('@ajukan-pembatalan')->waitFor('@input-alasan-pembatalan')
+            ->type('@input-alasan-pembatalan', 'Jadwal proyek tidak dapat dilanjutkan.')
+            ->press('@kirim-pembatalan')->waitFor('@info-pembatalan-menunggu');
+        $this->keluar($lain);
+        $this->masukSebagaiKandidat($lain, $kandidat);
+        $lain->visitRoute('kandidat.kesepakatan.show', $id)->waitFor('@tanggapi-pembatalan')
+            ->click('@tanggapi-pembatalan')->waitFor('@opsi-setujui-pembatalan')
+            ->click('@opsi-setujui-pembatalan')->press('@kirim-tanggapan-pembatalan')
+            ->waitForText(\App\Services\AgreementCancellationService::APPROVED_MESSAGE);
+        $this->keluar($lain);
+        $this->assertSame('cancelled', DB::table('agreements')->where('id', $id)->value('status'));
+    }
+
+    protected function buktiTerminTersedia(): bool
+    {
+        $path = (string) env('DUSK_BUKTI_TERMIN');
+
+        return is_file($path) && is_readable($path);
+    }
+
+    /** Jalankan tahap pembayaran hanya dengan bukti uji yang tersedia di luar repository. */
+    protected function selesaikanLewatUi(Browser $browser, array $kandidat, int $id): void
+    {
+        $bukti = (string) env('DUSK_BUKTI_TERMIN');
+        if (! $this->buktiTerminTersedia()) {
+            $this->markTestIncomplete('Tahap Selesai memerlukan DUSK_BUKTI_TERMIN berupa berkas uji yang sah.');
+        }
+        $this->masukSebagaiUmkm($browser);
+        $browser->visitRoute('umkm.kesepakatan.pembayaran.index', $id)->waitFor('#payment_term_id');
+        $term = $browser->attribute('#payment_term_id option:not([value=""])', 'value');
+        $this->tandaiHalamanLama($browser);
+        $browser->select('payment_term_id', $term)->attach('proof_file', $bukti)->press('#form button[type=submit]');
+        $this->tungguHalamanBaru($browser);
+        $payment = DB::table('payments')->where('agreement_id', $id)->where('payment_term_id', $term)->value('id');
+        $this->assertNotNull($payment);
+        $this->keluar($browser);
+        $this->masukSebagaiKandidat($browser, $kandidat);
+        $browser->visitRoute('kandidat.pembayaran.index', ['tinjau' => $payment])->waitFor('@tombol-konfirmasi');
+        $this->tandaiHalamanLama($browser);
+        $browser->press('@tombol-konfirmasi');
+        $this->tungguHalamanBaru($browser);
+        $this->assertSame('completed', DB::table('agreements')->where('id', $id)->value('status'));
+        $this->keluar($browser);
+    }
+
     protected function siapkanKesepakatanLewatUi(Browser $browser, array $kandidat, array $rencana, string $tc): array
     {
-        $this->butuhSimulasiKesepakatan($tc);
-
         $kode = $this->kodeUnik();
         $judul = [];
         foreach (array_keys($rencana) as $label) {
@@ -105,119 +237,26 @@ trait PersiapanPenyerahanE2E
                 'judul' => $j,
                 'proyek' => (int) $proyek[$j],
                 'lamaran' => (int) $lamaran->id,
-                'kesepakatan' => $this->simulasikanKesepakatan((int) $lamaran->id, $kolom),
+                'kesepakatan' => $this->buatKesepakatanDiBrowser($browser, $kandidat, (int) $proyek[$j], (int) $lamaran->id, $kolom),
             ];
         }
 
         return $hasil;
     }
 
-    protected function butuhSimulasiKesepakatan(string $tc): void
+    /** Acuan opsional berupa penyerahan dari UI yang berkasnya memang telah hilang. */
+    protected function penyerahanTanpaBerkasFisik(): object
     {
-        if (! filter_var(env('DUSK_IZINKAN_SIMULASI_DB', false), FILTER_VALIDATE_BOOL)) {
-            $this->markTestSkipped(
-                "{$tc}: membutuhkan kesepakatan (agreements) yang belum dapat dibuat lewat UI karena PBI-24/25 belum "
-                .'diimplementasikan. Set DUSK_IZINKAN_SIMULASI_DB=true untuk menjalankan.'
-            );
+        $row = DB::table('submissions')->where('id', (int) env('DUSK_PENYERAHAN_HILANG'))
+            ->whereNotNull('file_path')->first();
+        if (! $row || Storage::disk('local')->exists($row->file_path)) {
+            $this->markTestIncomplete('Akses silang diperiksa. Perlu DUSK_PENYERAHAN_HILANG tanpa menghapus berkas.');
         }
+
+        return $row;
     }
 
-    /** Simulasi PBI-24/25: satu baris agreements untuk lamaran yang sudah diterima lewat UI. */
-    protected function simulasikanKesepakatan(int $lamaranId, array $kolom = []): int
-    {
-        $status = $kolom['status'] ?? 'active';
-        $sudahDisetujui = in_array($status, ['active', 'completed', 'cancelled'], true);
-
-        return (int) DB::table('agreements')->insertGetId(array_merge([
-            'application_id' => $lamaranId,
-            'scope' => 'Redesain katalog digital dan label kemasan (data uji Dusk PBI-31).',
-            'deliverables' => 'Katalog digital (PDF) dan aset label kemasan 3 SKU (ZIP).',
-            'deadline' => Carbon::today()->addDays(30)->toDateString(),
-            'total_compensation' => 1500000,
-            'revision_limit' => 2,
-            'status' => $status,
-            'rejection_reason' => $status === 'rejected' ? 'Ruang lingkup belum sesuai (data uji).' : null,
-            'sent_at' => $status === 'draft' ? null : now()->subDays(2),
-            'approved_at' => $sudahDisetujui ? now()->subDay() : null,
-        ], $kolom));
-    }
-
-    /** Simulasi perubahan status kesepakatan oleh pihak lain (mis. pembatalan PBI-28) saat halaman sudah terbuka. */
-    protected function simulasikanStatusKesepakatan(int $kesepakatanId, string $status): void
-    {
-        DB::table('agreements')->where('id', $kesepakatanId)->update(['status' => $status]);
-    }
-
-    /** Simulasi PBI-32: UMKM menyetujui atau meminta revisi atas suatu versi. */
-    protected function simulasikanKeputusanPenyerahan(int $penyerahanId, string $status, ?string $catatan = null): void
-    {
-        DB::table('submissions')->where('id', $penyerahanId)->update(['status' => $status]);
-
-        if ($catatan !== null) {
-            DB::table('revision_requests')->insert([
-                'submission_id' => $penyerahanId,
-                'note' => $catatan,
-                'created_at' => now(),
-            ]);
-        }
-    }
-
-    /** Simulasi PBI-33: versi perbaikan yang dikirim setelah revisi diminta. */
-    protected function simulasikanVersiPerbaikan(int $kesepakatanId, int $versi, string $tautan, string $deskripsi): int
-    {
-        return (int) DB::table('submissions')->insertGetId([
-            'agreement_id' => $kesepakatanId,
-            'version_number' => $versi,
-            'file_path' => null,
-            'result_link' => $tautan,
-            'description' => $deskripsi,
-            'status' => 'submitted',
-            'submitted_at' => now(),
-        ]);
-    }
-
-    /** Simulasi PBI-29: laporan progres pengerjaan. */
-    protected function simulasikanProgres(int $kesepakatanId, int $persen): void
-    {
-        DB::table('progress_updates')->insert([
-            'agreement_id' => $kesepakatanId,
-            'note' => "Progres {$persen}% (data uji Dusk PBI-31).",
-            'percentage' => $persen,
-            'created_at' => now(),
-        ]);
-    }
-
-    /**
-     * Simulasi kegagalan database: trigger MySQL sementara yang menolak INSERT penyerahan untuk SATU kesepakatan.
-     * Selalu lepaskan dengan lepasPemicuGagalSimpan() di blok finally.
-     */
-    protected function pasangPemicuGagalSimpan(int $kesepakatanId): string
-    {
-        $nama = 'dusk_pbi31_gagal_'.$kesepakatanId;
-        DB::unprepared("DROP TRIGGER IF EXISTS {$nama}");
-        DB::unprepared(
-            "CREATE TRIGGER {$nama} BEFORE INSERT ON submissions FOR EACH ROW "
-            ."BEGIN IF NEW.agreement_id = {$kesepakatanId} THEN "
-            ."SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Simulasi kegagalan database (Dusk PBI-31)'; "
-            .'END IF; END'
-        );
-
-        return $nama;
-    }
-
-    protected function lepasPemicuGagalSimpan(string $nama): void
-    {
-        DB::unprepared("DROP TRIGGER IF EXISTS {$nama}");
-    }
-
-    // ------------------------------------------------------------------
-    // Langkah lewat browser
-    // ------------------------------------------------------------------
-
-    /**
-     * Kandidat (sudah login) membuka Penyerahan Hasil lewat menu Lamaran Saya -> kartu lamaran -> "Penyerahan Hasil".
-     * Catatan: daftar/detail kesepakatan (PBI-26) belum ada, sehingga pintu masuk sementara ada di kartu Lamaran Saya.
-     */
+    /** Jalur alternatif dari kartu Lamaran Saya. */
     protected function bukaPenyerahanHasil(Browser $browser, string $judulProyek): Browser
     {
         $this->bukaLamaranSaya($browser);

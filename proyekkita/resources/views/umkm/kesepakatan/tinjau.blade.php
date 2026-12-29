@@ -12,24 +12,28 @@
 @endpush
 
 @section('content')
-    <div dusk="halaman-tinjau">
-        <div class="crumb">
-            <span>Kesepakatan &amp; Progres</span>
+    <div class="ps-page" dusk="halaman-tinjau">
+        <nav class="crumb" aria-label="Lokasi halaman">
+            <a href="{{ route('umkm.kesepakatan.index') }}">Kesepakatan &amp; Progres</a>
             <i data-lucide="chevron-right" class="ic" width="13" height="13"></i>
-            <span>{{ $code }}</span>
+            @if ($agreement->status === \App\Enums\AgreementStatus::Draft)
+                <span>{{ \App\Support\AgreementPresenter::code($agreement) }}</span>
+            @else
+                <a dusk="kembali-kesepakatan" href="{{ route('umkm.kesepakatan.show', $agreement) }}#detail-kesepakatan">{{ \App\Support\AgreementPresenter::code($agreement) }}</a>
+            @endif
             <i data-lucide="chevron-right" class="ic" width="13" height="13"></i>
             <span>Tinjau Hasil</span>
-        </div>
+        </nav>
         <div class="ph">
             <div>
                 <h1>Tinjau Hasil Pekerjaan</h1>
-                <p>Periksa hasil yang diserahkan, lalu setujui atau minta revisi sesuai batas pada kesepakatan.</p>
+                <p>{{ $decision['canDecide'] ? 'Periksa versi terbaru, lalu setujui hasil atau tulis catatan revisi.' : 'Lihat status penyerahan dan riwayat keputusan untuk kesepakatan ini.' }}</p>
             </div>
         </div>
 
         <section class="card" dusk="ringkasan-tinjau">
             <div class="ps-head">
-                <span class="ps-code">{{ $code }}</span>
+                <span class="ps-code">{{ \App\Support\AgreementPresenter::code($agreement) }}</span>
                 <span class="bd {{ $agreement->status->badge() }}" dusk="status-kesepakatan">{{ $agreement->status->label() }}</span>
                 @if ($latest)
                     <span class="bd {{ $latest['statusBadge'] }}" dusk="status-versi-terbaru">Versi {{ $latest['version'] }} · {{ $latest['statusLabel'] }}</span>
@@ -41,13 +45,16 @@
         </section>
 
         <div class="grid g21 ps-grid">
-            <div class="tr-stack">
-                @include('umkm.kesepakatan._versi-terbaru')
-                @include('umkm.kesepakatan._riwayat-tabel')
-            </div>
             <div>
-                @include('umkm.kesepakatan._keputusan')
+                @if ($decision['canDecide'] && mb_strlen($latest['description'] ?? '') > 500)
+                    <a class="tr-jump" href="#panel-keputusan">Ke panel keputusan</a>
+                @endif
+                @include('umkm.kesepakatan._versi-terbaru')
             </div>
+            <div>@include('umkm.kesepakatan._keputusan')</div>
+        </div>
+        <div class="mt16">
+            @include('umkm.kesepakatan._riwayat-tabel')
         </div>
     </div>
 @endsection

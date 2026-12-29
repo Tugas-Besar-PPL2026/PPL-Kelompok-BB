@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Browser\PBI31;
+namespace Tests\Browser\Shahira\PBI31;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
@@ -10,18 +10,13 @@ use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
 use Tests\Browser\Concerns\PersiapanLamaranE2E;
 use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
+use Tests\Browser\Concerns\PeninjauanHasilE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-015 (sheet PBI-31, Test_Case_Kelompok_BB_SI4801_2.xlsx) - Kesepakatan tidak Aktif (A) dan berubah tidak Aktif setelah halaman dibuka (B).
+ * TC-PBI31-015 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Kesepakatan tidak Aktif (A) dan berubah tidak Aktif setelah halaman dibuka (B).
  *
- * Alur persiapan E2E:
- *   1. Kandidat baru dibuat lewat UI registrasi (isi data diri dan keterampilan lewat UI).
- *   2. UMKM default membuat & mengajukan proyek, Admin memoderasi, kandidat melamar, UMKM menerima: semuanya lewat UI.
- *   3. Exception (dokumentasi): baris kesepakatan aktif disimulasikan di database karena PBI-24/25 belum ada
- *      (opt-in DUSK_IZINKAN_SIMULASI_DB=true). Lihat PersiapanPenyerahanE2E untuk daftar simulasi.
- *   4. Kandidat login lewat /login, membuka Lamaran Saya -> Penyerahan Hasil, lalu langkah sesuai Excel lewat Chrome.
- * Database MySQL test hanya dibaca untuk assertion tambahan, kecuali simulasi pada butir 3.
+ * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
 #[Group('e2e-penyerahan')]
 #[Group('pbi31')]
@@ -34,23 +29,31 @@ class TC_PBI31_015_Test extends DuskTestCase
     use MenjagaDatabaseE2E;
     use PersiapanLamaranE2E;
     use PersiapanPenyerahanE2E;
+    use PeninjauanHasilE2E;
 
     /**
      * TC-PBI31-015 - Kesepakatan tidak Aktif (A) dan berubah tidak Aktif setelah halaman dibuka (B).
      */
     public function test_TC_PBI31_015_kesepakatan_tidak_aktif_dan_berubah_saat_halaman_terbuka(): void
     {
-        $this->butuhSimulasiKesepakatan('TC-PBI31-015');
-
-        $this->browse(function (Browser $browser) {
+        $this->browse(function (Browser $browser, Browser $lain) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC015');
-            $statusTidakAktif = ['draft', 'sent', 'rejected', 'completed', 'cancelled'];
+            $statusTidakAktif = ['draft', 'sent', 'rejected', 'cancelled'];
+            if ($this->buktiTerminTersedia()) {
+                $statusTidakAktif[] = 'completed';
+            }
             $rencana = [];
             foreach ($statusTidakAktif as $status) {
-                $rencana[$status] = ['status' => $status];
+                $rencana[$status] = ['status' => in_array($status, ['cancelled', 'completed'], true) ? 'active' : $status];
             }
             $rencana['aktif'] = [];
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, $rencana, 'TC31-015');
+            $this->batalkanLewatUi($lain, $kandidat, $k['cancelled']['kesepakatan']);
+            if (isset($k['completed'])) {
+                $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['completed']]);
+                $this->umkmMemutuskanHasilLewatUi($browser, $k['completed'], 'approve', null, 1);
+                $this->selesaikanLewatUi($browser, $kandidat, $k['completed']['kesepakatan']);
+            }
             $isian = [['result_link', 'https://figma.com/file/abc'], ['description', 'Hasil akhir.']];
 
             $this->masukSebagaiKandidat($browser, $kandidat);
@@ -65,16 +68,19 @@ class TC_PBI31_015_Test extends DuskTestCase
                     ->waitFor('@halaman-penyerahan')
                     ->assertSeeIn('.al.bad', self::MSG_STATUS_KESEPAKATAN[$status]);
 
-                $this->assertCount(0, $this->penyerahanDb($k[$status]['kesepakatan']), "Status {$status}: tidak boleh tersimpan.");
+                $this->assertCount($status === 'completed' ? 1 : 0, $this->penyerahanDb($k[$status]['kesepakatan']), "Status {$status}: tidak boleh tersimpan.");
             }
 
             // B: dibatalkan setelah halaman dibuka
             $this->bukaPenyerahanHasil($browser, $k['aktif']['judul']);
             $this->isiFormPenyerahan($browser, null, 'https://figma.com/file/abc', 'Hasil akhir.');
-            $this->simulasikanStatusKesepakatan($k['aktif']['kesepakatan'], 'cancelled');
+            $this->batalkanLewatUi($lain, $kandidat, $k['aktif']['kesepakatan']);
             $this->kirimPenyerahan($browser)->assertSeeIn('.al.bad', self::MSG_STATUS_KESEPAKATAN['cancelled']);
 
             $this->assertCount(0, $this->penyerahanDb($k['aktif']['kesepakatan']));
+            if (! isset($k['completed'])) {
+                $this->markTestIncomplete('Status Selesai belum diuji karena DUSK_BUKTI_TERMIN belum tersedia.');
+            }
         });
     }
 }
