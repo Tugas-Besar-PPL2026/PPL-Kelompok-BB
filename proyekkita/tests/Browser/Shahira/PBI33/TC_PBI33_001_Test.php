@@ -5,7 +5,8 @@ namespace Tests\Browser\Shahira\PBI33;
 use Carbon\Carbon;
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\Browser\Concerns\AlurE2EProyekKita;
+use Tests\Browser\Concerns\AlurE2EPenyerahan;
+use Tests\Browser\Concerns\JedaDemonstrasiE2E;
 use Tests\Browser\Concerns\BerkasUjiPenyerahanE2E;
 use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
@@ -24,7 +25,8 @@ use Tests\DuskTestCase;
 #[Group('TC-PBI33-001')]
 class TC_PBI33_001_Test extends DuskTestCase
 {
-    use AlurE2EProyekKita;
+    use AlurE2EPenyerahan;
+    // use JedaDemonstrasiE2E; // Aktifkan saat demonstrasi (jeda antar aksi browser).
     use BerkasUjiPenyerahanE2E;
     use DataDefaultPbi16E2E;
     use MenjagaDatabaseE2E;

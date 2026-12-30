@@ -4,7 +4,8 @@ namespace Tests\Browser\Shahira\PBI32;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\Browser\Concerns\AlurE2EProyekKita;
+use Tests\Browser\Concerns\AlurE2EPenyerahan;
+use Tests\Browser\Concerns\JedaDemonstrasiE2E;
 use Tests\Browser\Concerns\BerkasUjiPenyerahanE2E;
 use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
@@ -14,7 +15,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-011 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Versi terakhir sudah Disetujui (A) atau sedang diperbaiki kandidat (B).
+ * TC-PBI32-011 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Dua keputusan dikirim berturut-turut (A) dan keputusan atas versi yang sudah berubah (B).
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -23,7 +24,8 @@ use Tests\DuskTestCase;
 #[Group('TC-PBI32-011')]
 class TC_PBI32_011_Test extends DuskTestCase
 {
-    use AlurE2EProyekKita;
+    use AlurE2EPenyerahan;
+    // use JedaDemonstrasiE2E; // Aktifkan saat demonstrasi (jeda antar aksi browser).
     use BerkasUjiPenyerahanE2E;
     use DataDefaultPbi16E2E;
     use MenjagaDatabaseE2E;
@@ -32,32 +34,64 @@ class TC_PBI32_011_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI32-011 - Versi terakhir sudah Disetujui (A) atau sedang diperbaiki kandidat (B).
+     * TC-PBI32-011 - Dua keputusan dikirim berturut-turut (A) dan keputusan atas versi yang sudah berubah (B).
      */
-    public function test_TC_PBI32_011_versi_sudah_disetujui_atau_sedang_diperbaiki(): void
+    public function test_TC_PBI32_011_keputusan_ganda_dan_versi_berubah_ditolak(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC011');
-            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B' => []], 'TC32-011');
+            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => [], 'B' => []], 'TC32-011');
 
-            $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['A'], $k['B']]);
-            $this->umkmMemutuskanHasilLewatUi($browser, $k['A'], 'approve', null, 1);
-            $this->umkmMemutuskanHasilLewatUi($browser, $k['B'], 'revision', 'Perbaiki warna.', 1);
+            $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['Utama'], $k['B']]);
+            $id = $k['Utama']['kesepakatan'];
+            $v1 = $this->penyerahanDb($id)[0];
 
             $this->masukSebagaiUmkm($browser);
-            foreach (['A' => self::MSG_SUDAH_DISETUJUI, 'B' => self::MSG_MENUNGGU_PERBAIKAN] as $label => $template) {
-                $pesan = $this->pesan($template, ['v' => 1]);
-                $versi = $this->penyerahanDb($k[$label]['kesepakatan'])[0];
-                $this->bukaTinjauHasil($browser, $k[$label])
-                    ->assertMissing('@form-keputusan')
-                    ->assertSeeIn('@info-keputusan', $pesan);
-                $this->kirimKeputusanLangsung($browser, $k[$label]['kesepakatan'], [['decision', 'approve'], ['submission_id', (string) $versi->id]])
-                    ->waitFor('@halaman-tinjau')
-                    ->assertSeeIn('.al.bad', $pesan);
-            }
+            $this->bukaTinjauHasil($browser, $k['Utama']);
+            $hasil = $browser->driver->executeAsyncScript(<<<'JS'
+                const selesai = arguments[arguments.length - 1];
+                const form = document.querySelector('[dusk="form-keputusan"]');
+                const kirim = (keputusan, catatan) => {
+                    const data = new FormData(form);
+                    data.set('decision', keputusan);
+                    data.set('note', catatan);
+                    return fetch(form.action, {method: 'POST', body: data, credentials: 'same-origin'})
+                        .then(async r => ({status: r.status, teks: await r.text()}));
+                };
+                kirim('approve', '').then(a => kirim('revision', 'Ganti warna.').then(b => selesai([a, b])))
+                    .catch(e => selesai([{status: 0, teks: String(e)}, {status: 0, teks: ''}]));
+            JS);
+            $this->assertSame(200, (int) $hasil[0]['status']);
+            $this->assertStringContainsString($this->pesan(self::MSG_SETUJU, ['v' => 1]), $hasil[0]['teks']);
+            $this->assertSame(200, (int) $hasil[1]['status'], 'Kiriman kedua tidak boleh menghasilkan error server.');
+            $this->assertStringContainsString($this->pesan(self::MSG_SUDAH_DISETUJUI, ['v' => 1]), $hasil[1]['teks']);
+            $this->assertSame('approved', $this->penyerahanDb($id)[0]->status);
+            $this->assertCount(0, $this->revisiDb((int) $v1->id));
 
-            $this->assertSame('approved', $this->penyerahanDb($k['A']['kesepakatan'])[0]->status);
-            $this->assertSame('revision_requested', $this->penyerahanDb($k['B']['kesepakatan'])[0]->status);
+            // B: submission_id bukan versi terakhir kesepakatan B
+            $this->bukaTinjauHasil($browser, $k['B']);
+            $this->kirimKeputusanLangsung($browser, $k['B']['kesepakatan'], [['decision', 'approve'], ['submission_id', (string) $v1->id]])
+                ->waitFor('@halaman-tinjau')
+                ->assertSeeIn('.al.bad', self::MSG_VERSI_BERUBAH);
+            $idB = $k['B']['kesepakatan'];
+            $lama = $this->penyerahanDb($idB)[0];
+            $this->assertSame('submitted', $lama->status);
+
+            // Versi lama dalam kesepakatan yang sama, setelah V2 dikirim melalui UI.
+            $this->simpanKeputusanTinjau($browser, 'revision', 'Perbaiki warna.');
+            $this->keluar($browser);
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $this->kirimVersiPerbaikanLewatUi($browser, $k['B']['judul'], 2, null, 'https://figma.com/file/v2', 'Warna diperbaiki.');
+            $this->keluar($browser);
+            $this->masukSebagaiUmkm($browser);
+            $this->bukaTinjauHasil($browser, $k['B']);
+            $this->kirimKeputusanLangsung($browser, $idB, [
+                ['decision', 'approve'], ['submission_id', (string) $lama->id],
+            ])->waitFor('@halaman-tinjau')->assertSeeIn('.al.bad', self::MSG_VERSI_BERUBAH)
+                ->assertRadioNotSelected('decision', 'approve');
+            $versi = $this->penyerahanDb($idB);
+            $this->assertSame(['revision_requested', 'submitted'], array_column($versi, 'status'));
+            $this->assertNull($versi[1]->reviewed_at);
         });
     }
 }

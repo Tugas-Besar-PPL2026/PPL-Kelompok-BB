@@ -4,7 +4,8 @@ namespace Tests\Browser\Shahira\PBI32;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\Browser\Concerns\AlurE2EProyekKita;
+use Tests\Browser\Concerns\AlurE2EPenyerahan;
+use Tests\Browser\Concerns\JedaDemonstrasiE2E;
 use Tests\Browser\Concerns\BerkasUjiPenyerahanE2E;
 use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
@@ -14,7 +15,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-014 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - UMKM pemilik proyek membuka berkas PDF dan ZIP serta tautan hasil.
+ * TC-PBI32-014 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Akses oleh kandidat, Admin, tamu, UMKM lain, dan ID tidak ada.
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -23,7 +24,8 @@ use Tests\DuskTestCase;
 #[Group('TC-PBI32-014')]
 class TC_PBI32_014_Test extends DuskTestCase
 {
-    use AlurE2EProyekKita;
+    use AlurE2EPenyerahan;
+    // use JedaDemonstrasiE2E; // Aktifkan saat demonstrasi (jeda antar aksi browser).
     use BerkasUjiPenyerahanE2E;
     use DataDefaultPbi16E2E;
     use MenjagaDatabaseE2E;
@@ -32,34 +34,51 @@ class TC_PBI32_014_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI32-014 - UMKM pemilik proyek membuka berkas PDF dan ZIP serta tautan hasil.
+     * TC-PBI32-014 - Akses oleh kandidat, Admin, tamu, UMKM lain, dan ID tidak ada.
      */
-    public function test_TC_PBI32_014_umkm_membuka_berkas_pdf_zip_dan_tautan(): void
+    public function test_TC_PBI32_014_hak_akses_halaman_tinjau(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC014');
-            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => [], 'B' => []], 'TC32-014');
+            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC32-014');
+            $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['Utama']]);
+            $id = $k['Utama']['kesepakatan'];
+            $v1 = $this->penyerahanDb($id)[0];
 
-            $this->masukSebagaiKandidat($browser, $kandidat);
-            $this->serahkanVersi1LewatUi($browser, $k['Utama']['judul'], $this->berkasUji('katalog_v1.pdf', 'pdf'), 'https://figma.com/file/katalog-v1', 'Versi pertama.');
-            $this->serahkanVersi1LewatUi($browser, $k['B']['judul'], $this->berkasUji('label_kemasan_3sku_v1.zip', 'zip'), null, 'Versi pertama.');
+            $url = $this->urlTinjau($id);
+            $isian = [['decision', 'approve'], ['submission_id', (string) $v1->id]];
+
+            foreach ([
+                ['masuk' => fn () => $this->masukSebagaiKandidat($browser, $kandidat), 'beranda' => '/kandidat/profil'],
+                ['masuk' => fn () => $this->masukSebagaiAdmin($browser), 'beranda' => '/admin/data-master'],
+            ] as $aktor) {
+                ($aktor['masuk'])();
+                $browser->visit($url);
+                $this->assertHalamanGalat($browser, 403, 'Anda tidak memiliki akses ke halaman ini.');
+                $browser->visit($aktor['beranda']);
+                $this->kirimFormManipulasi($browser, 'POST', $url, $isian);
+                $this->assertHalamanGalat($browser, 403, 'Anda tidak memiliki akses ke halaman ini.');
+                $browser->visit($aktor['beranda']);
+                $this->keluar($browser);
+            }
+
+            $browser->visit($url)->waitForLocation('/login')->assertPathIs('/login');
+
+            $kode = $this->kodeUnik();
+            $this->daftar($browser, 'umkm', "UMKM Lain Dusk {$kode}", "dusk.umkm.lain.{$kode}@proyekkita.test", self::SANDI_E2E);
+            $browser->visit($url);
+            $this->assertHalamanGalat($browser, 404, 'Not Found');
+            $browser->visit('/umkm/profil');
+            $this->kirimFormManipulasi($browser, 'POST', $url, $isian);
+            $this->assertHalamanGalat($browser, 404, 'Not Found');
+            $browser->visit('/umkm/profil');
             $this->keluar($browser);
 
             $this->masukSebagaiUmkm($browser);
-            $this->bukaTinjauHasil($browser, $k['Utama'])
-                ->assertAttribute('@buka-tautan-terbaru', 'href', 'https://figma.com/file/katalog-v1')
-                ->assertAttribute('@buka-tautan-terbaru', 'target', '_blank');
-            $pdf = $this->ambilLewatBrowser($browser, (string) $browser->attribute('@unduh-berkas-terbaru', 'href'));
-            $this->assertSame(200, $pdf['status']);
-            $this->assertStringStartsWith('inline', $pdf['disposition']);
-            $this->assertSame('nosniff', $pdf['nosniff']);
-            $this->assertStringContainsString('application/pdf', $pdf['type']);
+            $browser->visit($this->urlTinjau($this->idTidakAda('agreements', 99999)));
+            $this->assertHalamanGalat($browser, 404, 'Not Found');
 
-            $this->bukaTinjauHasil($browser, $k['B']);
-            $zip = $this->ambilLewatBrowser($browser, (string) $browser->attribute('@unduh-berkas-terbaru', 'href'));
-            $this->assertSame(200, $zip['status']);
-            $this->assertStringStartsWith('attachment', $zip['disposition']);
-            $this->assertSame('nosniff', $zip['nosniff']);
+            $this->assertSame('submitted', $this->penyerahanDb($id)[0]->status);
         });
     }
 }
