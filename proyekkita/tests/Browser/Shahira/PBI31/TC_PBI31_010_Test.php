@@ -14,7 +14,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-010 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Format tidak didukung: DOCX (A) dan .pdf palsu (B).
+ * TC-PBI31-010 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Tautan tanpa skema dilengkapi https://.
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -32,29 +32,25 @@ class TC_PBI31_010_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI31-010 - Format tidak didukung: DOCX (A) dan .pdf palsu (B).
+     * TC-PBI31-010 - Tautan tanpa skema dilengkapi https://.
      */
-    public function test_TC_PBI31_010_format_docx_dan_pdf_palsu_ditolak(): void
+    public function test_TC_PBI31_010_tautan_tanpa_skema_dilengkapi_https(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC010');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC31-010');
-            $id = $k['Utama']['kesepakatan'];
+            $diharapkan = 'https://figma.com/file/kopinusantara-label-katalog';
 
             $this->masukSebagaiKandidat($browser, $kandidat);
             $this->bukaPenyerahanHasil($browser, $k['Utama']['judul']);
+            $this->isiFormPenyerahan($browser, null, 'figma.com/file/kopinusantara-label-katalog', 'Tautan Figma final.');
+            $this->kirimPenyerahan($browser)
+                ->assertSee(self::MSG_SUKSES_V1)
+                ->assertSeeIn('@tautan-versi-1', $diharapkan)
+                ->assertAttribute('@tautan-versi-1', 'href', $diharapkan)
+                ->assertAttribute('@tautan-versi-1', 'target', '_blank');
 
-            // A: DOCX
-            $this->isiFormPenyerahan($browser, $this->berkasUji('laporan.docx', 'docx', self::MB), null, 'Hasil akhir.')
-                ->assertSeeIn('@status-berkas-terpilih', 'Format tidak didukung');
-            $this->kirimPenyerahan($browser)->assertSeeIn('@error-berkas', self::MSG_FORMAT);
-
-            // B: berekstensi .pdf tetapi isinya teks
-            $this->isiFormPenyerahan($browser, $this->berkasUji('katalog.pdf', 'teks'), null, 'Hasil akhir.');
-            $this->kirimPenyerahan($browser)->assertSeeIn('@error-berkas', self::MSG_FORMAT);
-
-            $this->assertCount(0, $this->penyerahanDb($id));
-            $this->assertSame([], $this->berkasPenyerahanDisk($id), 'Tidak boleh ada berkas tersimpan.');
+            $this->assertSame($diharapkan, $this->penyerahanDb($k['Utama']['kesepakatan'])[0]->result_link);
         });
     }
 }

@@ -14,7 +14,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-005 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Deskripsi pada batas bawah 1 karakter (A) dan batas atas 2000 karakter (B).
+ * TC-PBI31-005 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Spasi tepi dibuang (A) dan deskripsi multibyte dihitung per karakter (B).
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -32,28 +32,35 @@ class TC_PBI31_005_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI31-005 - Deskripsi pada batas bawah 1 karakter (A) dan batas atas 2000 karakter (B).
+     * TC-PBI31-005 - Spasi tepi dibuang (A) dan deskripsi multibyte dihitung per karakter (B).
      */
-    public function test_TC_PBI31_005_batas_deskripsi_1_dan_2000_karakter_diterima(): void
+    public function test_TC_PBI31_005_spasi_tepi_dibuang_dan_multibyte_dihitung_per_karakter(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC005');
-            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B' => []], 'TC31-005');
+            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B1' => [], 'B2' => []], 'TC31-005');
             $tautan = 'https://figma.com/file/abc';
 
             $this->masukSebagaiKandidat($browser, $kandidat);
 
+            // A: spasi tepi dibuang
             $this->bukaPenyerahanHasil($browser, $k['A']['judul']);
-            $this->isiFormPenyerahan($browser, null, $tautan, 'A');
-            $this->kirimPenyerahan($browser)->assertSee(self::MSG_SUKSES_V1)->assertSeeIn('@deskripsi-versi-1', 'A');
+            $this->isiFormPenyerahan($browser, null, $tautan, '   Katalog final   ');
+            $this->kirimPenyerahan($browser)->assertSee(self::MSG_SUKSES_V1)->assertSeeIn('@deskripsi-versi-1', 'Katalog final');
+            $this->assertSame('Katalog final', $this->penyerahanDb($k['A']['kesepakatan'])[0]->description);
 
-            $this->bukaPenyerahanHasil($browser, $k['B']['judul']);
-            $this->isiFormPenyerahan($browser, null, $tautan, str_repeat('a', 2000))
+            // B1: 2000 emoji (8000 byte) diterima
+            $this->bukaPenyerahanHasil($browser, $k['B1']['judul']);
+            $this->isiFormPenyerahan($browser, null, $tautan, str_repeat('😀', 2000))
                 ->assertSeeIn('@hitung-deskripsi', '2000/2000');
             $this->kirimPenyerahan($browser)->assertSee(self::MSG_SUKSES_V1);
+            $this->assertSame(2000, mb_strlen($this->penyerahanDb($k['B1']['kesepakatan'])[0]->description));
 
-            $this->assertSame('A', $this->penyerahanDb($k['A']['kesepakatan'])[0]->description);
-            $this->assertSame(2000, mb_strlen($this->penyerahanDb($k['B']['kesepakatan'])[0]->description));
+            // B2: 2001 karakter Katakana ditolak
+            $this->bukaPenyerahanHasil($browser, $k['B2']['judul']);
+            $this->isiFormPenyerahan($browser, null, $tautan, str_repeat('ア', 2001));
+            $this->kirimPenyerahan($browser)->assertSeeIn('@error-deskripsi', self::MSG_DESKRIPSI_MAKS);
+            $this->assertCount(0, $this->penyerahanDb($k['B2']['kesepakatan']));
         });
     }
 }

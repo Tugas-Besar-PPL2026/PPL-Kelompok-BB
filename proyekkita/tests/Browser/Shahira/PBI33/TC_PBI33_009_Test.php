@@ -50,7 +50,11 @@ class TC_PBI33_009_Test extends DuskTestCase
             $isian = [['result_link', 'https://figma.com/file/v2'], ['description', 'Revisi.']];
 
             $this->batalkanLewatUi($lain, $kandidat, $k['A']['kesepakatan']);
-            $this->bukaPenyerahanHasil($browser, $k['A']['judul'])
+            // Akses URL pemilik langsung: tombol navigasi disembunyikan ketika status tidak aktif.
+            $browser->visit($this->urlPenyerahan($k['A']['kesepakatan']))
+                ->waitFor('@halaman-penyerahan')
+                ->assertSee('Penyerahan Hasil Pekerjaan')
+                ->assertSeeIn('@judul-proyek', $k['A']['judul'])
                 ->assertMissing('@form-penyerahan')
                 ->assertSeeIn('@info-penyerahan', $pesan);
             $this->kirimPenyerahanLangsung($browser, $k['A']['kesepakatan'], $isian)

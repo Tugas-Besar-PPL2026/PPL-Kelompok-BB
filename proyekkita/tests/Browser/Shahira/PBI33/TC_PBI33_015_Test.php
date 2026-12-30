@@ -15,7 +15,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI33-015 (sheet PBI-33, Test Case Kelompok BB SI4801 (4).xlsx) - Catatan revisi berisi tag script.
+ * TC-PBI33-015 (sheet PBI-33, Test Case Kelompok BB SI4801 (4).xlsx) - Versi 1 -> minta revisi (PBI-32) -> Versi 2 (PBI-33) -> disetujui.
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -34,24 +34,43 @@ class TC_PBI33_015_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI33-015 - Catatan revisi berisi tag script.
+     * TC-PBI33-015 - Versi 1 -> minta revisi (PBI-32) -> Versi 2 (PBI-33) -> disetujui.
      */
-    public function test_TC_PBI33_015_script_pada_catatan_revisi_tampil_sebagai_teks(): void
+    public function test_TC_PBI33_015_siklus_penuh_revisi_hingga_disetujui(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI33 TC015');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC33-015');
 
+            $id = $k['Utama']['kesepakatan'];
             $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['Utama']]);
-            $this->umkmMemutuskanHasilLewatUi($browser, $k['Utama'], 'revision', '<script>alert(1)</script>', 1);
+            $this->umkmMemutuskanHasilLewatUi($browser, $k['Utama'], 'revision', 'Perbaiki warna.', 1);
 
             $this->masukSebagaiKandidat($browser, $kandidat);
-            $this->bukaPenyerahanHasil($browser, $k['Utama']['judul']);
-            $this->assertTidakAdaDialogAlert($browser);
-            $browser->assertSeeIn('@isi-catatan-revisi', '<script>alert(1)</script>')
-                ->assertSeeIn('@catatan-versi-1', '<script>alert(1)</script>');
-            $html = (string) $browser->script("return document.querySelector('[dusk=\"isi-catatan-revisi\"]').innerHTML;")[0];
-            $this->assertStringContainsString('&lt;script&gt;', $html);
+            $this->bukaPenyerahanHasil($browser, $k['Utama']['judul'])->assertSeeIn('@isi-catatan-revisi', 'Perbaiki warna.');
+            $this->kirimVersiPerbaikanLewatUi($browser, $k['Utama']['judul'], 2, null, 'https://figma.com/file/v2', 'Warna diperbaiki.');
+            $this->keluar($browser);
+
+            $this->masukSebagaiUmkm($browser);
+            $browser->visitRoute('umkm.kesepakatan.show', $id)->waitFor('@ke-tinjau-hasil')
+                ->click('@ke-tinjau-hasil')->waitFor('@form-keputusan')
+                ->assertSeeIn('@status-versi-terbaru', 'Versi 2 · Menunggu Tinjauan')
+                ->assertSeeIn('@deskripsi-terbaru', 'Warna diperbaiki.');
+            $this->simpanKeputusanTinjau($browser, 'approve', null)
+                ->assertSeeIn('@info-keputusan', $this->pesan(self::MSG_SUDAH_DISETUJUI, ['v' => 2]));
+            $this->keluar($browser);
+
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $this->bukaPenyerahanHasil($browser, $k['Utama']['judul'])
+                ->assertSeeIn('@info-penyerahan', self::MSG_DISETUJUI)
+                ->assertMissing('@form-penyerahan')
+                ->assertMissing('@catatan-revisi')
+                ->assertSeeIn('@status-versi-2', 'Disetujui')
+                ->assertSeeIn('@status-versi-1', 'Perlu Revisi')
+                ->assertSeeIn('@catatan-versi-1', 'Perbaiki warna.');
+
+            $rows = $this->penyerahanDb($id);
+            $this->assertSame(['revision_requested', 'approved'], array_map(fn ($r) => $r->status, $rows));
         });
     }
 }

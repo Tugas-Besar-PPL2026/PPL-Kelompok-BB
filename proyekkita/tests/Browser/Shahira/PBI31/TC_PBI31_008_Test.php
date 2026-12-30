@@ -14,7 +14,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-008 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Isian dipertahankan setelah validasi gagal (A); penghitung karakter dan tombol 'Mengirim…' (B).
+ * TC-PBI31-008 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Ukuran berkas tepat 25 MB (A) dan 25 MB + 1 KB (B).
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -32,41 +32,34 @@ class TC_PBI31_008_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI31-008 - Isian dipertahankan setelah validasi gagal (A); penghitung karakter dan tombol 'Mengirim…' (B).
+     * TC-PBI31-008 - Ukuran berkas tepat 25 MB (A) dan 25 MB + 1 KB (B).
      */
-    public function test_TC_PBI31_008_isian_dipertahankan_penghitung_dan_tombol_mengirim(): void
+    public function test_TC_PBI31_008_ukuran_berkas_25mb_diterima_dan_lebih_ditolak(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC008');
-            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC31-008');
-            $tautan = 'https://figma.com/file/abc';
-            $pdf = $this->berkasUji('katalog_v1.pdf', 'pdf');
+            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B' => []], 'TC31-008');
 
             $this->masukSebagaiKandidat($browser, $kandidat);
-            $this->bukaPenyerahanHasil($browser, $k['Utama']['judul']);
 
-            // A: validasi gagal -> tautan & deskripsi dipertahankan, berkas harus dipilih ulang
-            $this->isiFormPenyerahan($browser, $pdf, $tautan, str_repeat('a', 2001));
-            $this->kirimPenyerahan($browser)
-                ->assertSeeIn('@error-deskripsi', self::MSG_DESKRIPSI_MAKS)
-                ->assertInputValue('@tautan-hasil', $tautan)
-                ->assertSeeIn('@hitung-deskripsi', '2001/2000')
-                ->assertMissing('@berkas-terpilih')
-                ->assertSeeIn('@area-unggah', 'Seret file ke sini atau pilih file');
-            $this->assertSame(2001, (int) $browser->script("return document.querySelector('[dusk=\"deskripsi-hasil\"]').value.length;")[0]);
-            $this->assertSame(0, (int) $browser->script("return document.querySelector('[dusk=\"input-berkas\"]').files.length;")[0]);
+            // A: 26.214.400 byte (25.600 KB)
+            $this->bukaPenyerahanHasil($browser, $k['A']['judul']);
+            $this->isiFormPenyerahan($browser, $this->berkasUji('besar.zip', 'zip', 25 * self::MB), null, 'Aset lengkap.');
+            $this->gantiNamaBerkasTerpilih($browser, str_repeat('a', 248).'.zip');
+            $this->kirimPenyerahan($browser)->assertSee(self::MSG_SUKSES_V1);
+            $path = $this->penyerahanDb($k['A']['kesepakatan'])[0]->file_path;
+            $this->assertLessThanOrEqual(255, strlen($path));
+            $this->assertStringEndsWith('.zip', $path);
 
-            // B: penghitung karakter dan status tombol saat mengirim
-            $this->isiTeks($browser, '@deskripsi-hasil', str_repeat('b', 45));
-            $browser->assertSeeIn('@hitung-deskripsi', '45/2000');
+            // B: 25.601 KB
+            $this->bukaPenyerahanHasil($browser, $k['B']['judul']);
+            $this->isiFormPenyerahan($browser, $this->berkasUji('besar.zip', 'zip', 25 * self::MB + 1024), null, 'Aset lengkap.')
+                ->assertSeeIn('@status-berkas-terpilih', 'Melebihi 25 MB');
+            $this->kirimPenyerahan($browser)->assertSeeIn('@error-berkas', self::MSG_UKURAN);
 
-            // Pengiriman ditahan di browser agar keadaan tombol setelah diklik dapat diamati.
-            $browser->script("window.addEventListener('submit', e => e.preventDefault(), true);");
-            $browser->press('@kirim-penyerahan')
-                ->waitUntil("document.querySelector('[dusk=\"kirim-penyerahan\"]').disabled === true")
-                ->assertSeeIn('@kirim-penyerahan', 'Mengirim…');
-
-            $this->assertCount(0, $this->penyerahanDb($k['Utama']['kesepakatan']));
+            $this->assertCount(1, $this->penyerahanDb($k['A']['kesepakatan']));
+            $this->assertCount(0, $this->penyerahanDb($k['B']['kesepakatan']));
+            $this->assertSame([], $this->berkasPenyerahanDisk($k['B']['kesepakatan']));
         });
     }
 }
