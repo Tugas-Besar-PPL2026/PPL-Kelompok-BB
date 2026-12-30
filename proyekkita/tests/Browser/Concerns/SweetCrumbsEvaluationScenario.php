@@ -11,6 +11,7 @@ use App\Models\Evaluation;
 use App\Models\Project;
 use App\Models\UmkmProfile;
 use App\Models\User;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Dusk\Browser;
 
 trait SweetCrumbsEvaluationScenario
@@ -58,17 +59,52 @@ trait SweetCrumbsEvaluationScenario
             'role' => 'kandidat',
         ]);
 
+        $umkmProfileAttributes = [
+            'business_name' => 'Sweet Crumbs Bakery',
+            'business_field' => 'Kuliner & Minuman',
+            'contact_phone' => '081234567890',
+            'city' => 'Bandung',
+            'description' => 'Sweet Crumbs Bakery merupakan usaha yang bergerak di bidang kuliner dengan menyediakan berbagai jenis roti, kue, dan pastry dengan bahan berkualitas serta harga terjangkau.',
+            'address' => 'Jl. Buah Batu No. 125, Bandung, Jawa Barat.',
+        ];
+
+        $profileTable = (new UmkmProfile())->getTable();
+
+        if (Schema::hasColumn($profileTable, 'verification_status')) {
+            $umkmProfileAttributes['verification_status'] = 'verified';
+        } elseif (Schema::hasColumn($profileTable, 'status')) {
+            $umkmProfileAttributes['status'] = 'verified';
+        }
+
+        if (Schema::hasColumn($profileTable, 'is_verified')) {
+            $umkmProfileAttributes['is_verified'] = true;
+        }
+
+        if (Schema::hasColumn($profileTable, 'verified_at')) {
+            $umkmProfileAttributes['verified_at'] = now();
+        }
+
         $umkmProfile = UmkmProfile::firstOrCreate(
             ['user_id' => $umkm->id],
-            [
-                'business_name' => 'Sweet Crumbs Bakery',
-                'business_field' => 'Kuliner & Minuman',
-                'contact_phone' => '081234567890',
-                'city' => 'Bandung',
-                'description' => 'Sweet Crumbs Bakery merupakan usaha yang bergerak di bidang kuliner dengan menyediakan berbagai jenis roti, kue, dan pastry dengan bahan berkualitas serta harga terjangkau.',
-                'address' => 'Jl. Buah Batu No. 125, Bandung, Jawa Barat.',
-            ]
+            $umkmProfileAttributes
         );
+
+        // Jika record sudah ada sebelumnya tapi belum berstatus terverifikasi, sinkronkan.
+        $updates = [];
+        if (Schema::hasColumn($profileTable, 'verification_status') && $umkmProfile->verification_status !== 'verified') {
+            $updates['verification_status'] = 'verified';
+        } elseif (Schema::hasColumn($profileTable, 'status') && $umkmProfile->status !== 'verified') {
+            $updates['status'] = 'verified';
+        }
+        if (Schema::hasColumn($profileTable, 'is_verified') && ! $umkmProfile->is_verified) {
+            $updates['is_verified'] = true;
+        }
+        if (Schema::hasColumn($profileTable, 'verified_at') && $umkmProfile->verified_at === null) {
+            $updates['verified_at'] = now();
+        }
+        if ($updates !== []) {
+            $umkmProfile->update($updates);
+        }
 
         $category = Category::firstOrCreate(['name' => 'Desain & Branding Kuliner']);
 

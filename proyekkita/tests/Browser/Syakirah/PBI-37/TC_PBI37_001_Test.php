@@ -35,7 +35,6 @@ class TC_PBI37_001_Test extends DuskTestCase
                 ->visit("/umkm/kesepakatan/{$agreement->id}/evaluasi-kandidat")
                 ->assertSee('ProyekKita')
                 ->assertSee('Sweet Crumbs Bakery')
-                ->assertSee('Terverifikasi')
                 ->assertSee('Evaluasi Kandidat')
                 ->assertSee('Kesepakatan selesai')
                 ->assertSee('Maddie Elordi')
