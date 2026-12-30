@@ -2,10 +2,10 @@
 
 namespace Tests\Browser\Shahira\PBI32;
 
-use Carbon\Carbon;
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\Browser\Concerns\AlurE2EProyekKita;
+use Tests\Browser\Concerns\AlurE2EPenyerahan;
+use Tests\Browser\Concerns\JedaDemonstrasiE2E;
 use Tests\Browser\Concerns\BerkasUjiPenyerahanE2E;
 use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
@@ -15,7 +15,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-017 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Riwayat dua versi dengan catatan revisi dan versi terbaru.
+ * TC-PBI32-017 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Tombol 'Tinjau Hasil' pada detail pelamar.
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -24,7 +24,8 @@ use Tests\DuskTestCase;
 #[Group('TC-PBI32-017')]
 class TC_PBI32_017_Test extends DuskTestCase
 {
-    use AlurE2EProyekKita;
+    use AlurE2EPenyerahan;
+    // use JedaDemonstrasiE2E; // Aktifkan saat demonstrasi (jeda antar aksi browser).
     use BerkasUjiPenyerahanE2E;
     use DataDefaultPbi16E2E;
     use MenjagaDatabaseE2E;
@@ -33,41 +34,40 @@ class TC_PBI32_017_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI32-017 - Riwayat dua versi dengan catatan revisi dan versi terbaru.
+     * TC-PBI32-017 - Tombol 'Tinjau Hasil' pada detail pelamar.
      */
-    public function test_TC_PBI32_017_riwayat_versi_tabel_dan_versi_terbaru(): void
+    public function test_TC_PBI32_017_tombol_tinjau_hasil_di_detail_pelamar(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC017');
             $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC32-017');
-            $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['Utama']]);
-            $id = $k['Utama']['kesepakatan'];
-            $v1 = $this->penyerahanDb($id)[0];
 
-            $this->umkmMemutuskanHasilLewatUi($browser, $k['Utama'], 'revision', 'Warna label terlalu gelap', 1);
-            $this->masukSebagaiKandidat($browser, $kandidat);
-            $this->kirimVersiPerbaikanLewatUi($browser, $k['Utama']['judul'], 2, null, 'https://figma.com/file/v2', 'Warna label diperbaiki.');
-            $this->keluar($browser);
-            $rows = $this->penyerahanDb($id);
+            // Proyek kedua: kandidat diterima lewat UI tetapi belum memiliki kesepakatan.
+            $judulTanpa = 'Dusk TC32-017 TanpaKesepakatan '.$this->kodeUnik();
+            $proyekTanpa = $this->terbitkanProyek($browser, [$judulTanpa])[$judulTanpa];
+            $this->kandidatMelamarLewatUi($browser, $kandidat, [$judulTanpa]);
+            $this->umkmMemutuskanLewatUi($browser, $kandidat['nama'], [[$proyekTanpa, 'accept', null]]);
+            $lamaranTanpa = (int) $this->lamaranDb($kandidat['email'], $proyekTanpa)->id;
 
             $this->masukSebagaiUmkm($browser);
-            $this->bukaTinjauHasil($browser, $k['Utama'])
-                ->assertSeeIn('@versi-terbaru', 'Penyerahan Versi 2')
-                ->assertSeeIn('@versi-terbaru', 'Deskripsi perubahan dari kandidat')
-                ->assertSeeIn('@deskripsi-terbaru', 'Warna label diperbaiki.')
-                ->assertSeeIn('@status-baris-2', 'Menunggu Tinjauan')
-                ->assertSeeIn('@catatan-baris-2', '–')
-                ->assertSeeIn('@status-baris-1', 'Perlu Revisi')
-                ->assertSeeIn('@catatan-baris-1', 'Warna label terlalu gelap')
-                ->assertSeeIn('@baris-versi-1', Carbon::parse($rows[0]->submitted_at, 'UTC')->timezone('Asia/Jakarta')->locale('id')->translatedFormat('j M Y'))
-                ->assertSeeIn('@kuota-revisi-umkm', '1 dari 2');
-            $browser->click('[dusk="arsip-1"] summary')->waitFor('[dusk="arsip-1"] a')
-                ->assertSeeIn('@arsip-1', 'Katalog dan label versi pertama.')
-                ->assertAttribute('[dusk="arsip-1"] a', 'href', url($this->urlBerkasUmkm($id, (int) $rows[0]->id)));
-            $urutan = $browser->script(
-                "return [...document.querySelectorAll('[dusk^=\"baris-versi-\"]')].map(e => e.getAttribute('dusk'));"
-            )[0];
-            $this->assertSame(['baris-versi-2', 'baris-versi-1'], $urutan);
+            $this->bukaTinjauHasil($browser, $k['Utama']);
+            $aktif = $browser->script("return [...document.querySelectorAll('a.mi.on')].map(a => a.textContent.trim());")[0];
+            $this->assertContains('Kesepakatan & Progres', $aktif);
+
+            $id = $k['Utama']['kesepakatan'];
+            $browser->visitRoute('umkm.kesepakatan.index', ['status' => 'active'])->waitFor('@tab-active');
+            while (! $browser->element("@tinjau-kesepakatan-{$id}") && $browser->element('a[rel="next"]')) {
+                $this->tandaiHalamanLama($browser);
+                $browser->click('a[rel="next"]');
+                $this->tungguHalamanBaru($browser);
+            }
+            $browser->waitFor("@tinjau-kesepakatan-{$id}")->click("@tinjau-kesepakatan-{$id}")
+                ->waitFor('@halaman-tinjau')->assertPathIs($this->urlTinjau($id))
+                ->assertSeeIn('@judul-proyek', $k['Utama']['judul']);
+            $this->bukaSeleksiProyek($browser, $proyekTanpa);
+            $this->tandaiHalamanLama($browser);
+            $browser->click("@lihat-pelamar-{$lamaranTanpa}");
+            $this->tungguHalamanBaru($browser)->waitForText('Detail Pelamar')->assertMissing("@tinjau-hasil-{$lamaranTanpa}");
         });
     }
 }

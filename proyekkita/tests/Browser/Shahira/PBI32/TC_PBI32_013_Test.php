@@ -4,7 +4,8 @@ namespace Tests\Browser\Shahira\PBI32;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\Browser\Concerns\AlurE2EProyekKita;
+use Tests\Browser\Concerns\AlurE2EPenyerahan;
+use Tests\Browser\Concerns\JedaDemonstrasiE2E;
 use Tests\Browser\Concerns\BerkasUjiPenyerahanE2E;
 use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
@@ -14,7 +15,7 @@ use Tests\Browser\Concerns\PersiapanPenyerahanE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI32-013 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - Nilai keputusan tidak dikenal dan field tambahan.
+ * TC-PBI32-013 (sheet PBI-32, Test Case Kelompok BB SI4801 (4).xlsx) - UMKM pemilik proyek membuka berkas PDF dan ZIP serta tautan hasil.
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -23,7 +24,8 @@ use Tests\DuskTestCase;
 #[Group('TC-PBI32-013')]
 class TC_PBI32_013_Test extends DuskTestCase
 {
-    use AlurE2EProyekKita;
+    use AlurE2EPenyerahan;
+    // use JedaDemonstrasiE2E; // Aktifkan saat demonstrasi (jeda antar aksi browser).
     use BerkasUjiPenyerahanE2E;
     use DataDefaultPbi16E2E;
     use MenjagaDatabaseE2E;
@@ -32,37 +34,34 @@ class TC_PBI32_013_Test extends DuskTestCase
     use PersiapanPenyerahanE2E;
 
     /**
-     * TC-PBI32-013 - Nilai keputusan tidak dikenal dan field tambahan.
+     * TC-PBI32-013 - UMKM pemilik proyek membuka berkas PDF dan ZIP serta tautan hasil.
      */
-    public function test_TC_PBI32_013_keputusan_tidak_dikenal_dan_field_tambahan(): void
+    public function test_TC_PBI32_013_umkm_membuka_berkas_pdf_zip_dan_tautan(): void
     {
         $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI32 TC013');
-            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => []], 'TC32-013');
-            $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['Utama']]);
-            $id = $k['Utama']['kesepakatan'];
-            $v1 = $this->penyerahanDb($id)[0];
+            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['Utama' => [], 'B' => []], 'TC32-013');
+
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $this->serahkanVersi1LewatUi($browser, $k['Utama']['judul'], $this->berkasUji('katalog_v1.pdf', 'pdf'), 'https://figma.com/file/katalog-v1', 'Versi pertama.');
+            $this->serahkanVersi1LewatUi($browser, $k['B']['judul'], $this->berkasUji('label_kemasan_3sku_v1.zip', 'zip'), null, 'Versi pertama.');
+            $this->keluar($browser);
+
             $this->masukSebagaiUmkm($browser);
-            $this->bukaTinjauHasil($browser, $k['Utama']);
+            $this->bukaTinjauHasil($browser, $k['Utama'])
+                ->assertAttribute('@buka-tautan-terbaru', 'href', 'https://figma.com/file/katalog-v1')
+                ->assertAttribute('@buka-tautan-terbaru', 'target', '_blank');
+            $pdf = $this->ambilLewatBrowser($browser, (string) $browser->attribute('@unduh-berkas-terbaru', 'href'));
+            $this->assertSame(200, $pdf['status']);
+            $this->assertStringStartsWith('inline', $pdf['disposition']);
+            $this->assertSame('nosniff', $pdf['nosniff']);
+            $this->assertStringContainsString('application/pdf', $pdf['type']);
 
-            $this->kirimKeputusanLangsung($browser, $id, [['decision', 'approved'], ['submission_id', (string) $v1->id]])
-                ->waitFor('@halaman-tinjau')
-                ->assertSeeIn('@error-keputusan', self::MSG_PILIH_KEPUTUSAN);
-            $this->assertSame('submitted', $this->penyerahanDb($id)[0]->status);
-
-            $this->kirimKeputusanLangsung($browser, $id, [
-                ['decision', 'approve'],
-                ['submission_id', (string) $v1->id],
-                ['status', 'revision_requested'],
-                ['version_number', '9'],
-                ['agreement_id', '20'],
-            ])->waitFor('@halaman-tinjau')->assertSee($this->pesan(self::MSG_SETUJU, ['v' => 1]));
-
-            $rows = $this->penyerahanDb($id);
-            $this->assertCount(1, $rows);
-            $this->assertSame('approved', $rows[0]->status);
-            $this->assertSame(1, (int) $rows[0]->version_number);
-            $this->assertCount(0, $this->revisiDb((int) $v1->id));
+            $this->bukaTinjauHasil($browser, $k['B']);
+            $zip = $this->ambilLewatBrowser($browser, (string) $browser->attribute('@unduh-berkas-terbaru', 'href'));
+            $this->assertSame(200, $zip['status']);
+            $this->assertStringStartsWith('attachment', $zip['disposition']);
+            $this->assertSame('nosniff', $zip['nosniff']);
         });
     }
 }

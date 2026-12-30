@@ -4,7 +4,8 @@ namespace Tests\Browser\Shahira\PBI31;
 
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\Browser\Concerns\AlurE2EProyekKita;
+use Tests\Browser\Concerns\AlurE2EPenyerahan;
+use Tests\Browser\Concerns\JedaDemonstrasiE2E;
 use Tests\Browser\Concerns\BerkasUjiPenyerahanE2E;
 use Tests\Browser\Concerns\DataDefaultPbi16E2E;
 use Tests\Browser\Concerns\MenjagaDatabaseE2E;
@@ -14,7 +15,7 @@ use Tests\Browser\Concerns\PeninjauanHasilE2E;
 use Tests\DuskTestCase;
 
 /**
- * TC-PBI31-015 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Kesepakatan tidak Aktif (A) dan berubah tidak Aktif setelah halaman dibuka (B).
+ * TC-PBI31-015 (sheet PBI-31, Test Case Kelompok BB SI4801 (4).xlsx) - Riwayat kosong dan beberapa versi dengan catatan UMKM (A); riwayat baca saja, versi tidak dapat diubah/dihapus (B).
  *
  * Persiapan melalui UI PBI-24/25. MySQL proyekkita_dusk hanya dibaca untuk verifikasi.
  */
@@ -23,7 +24,8 @@ use Tests\DuskTestCase;
 #[Group('TC-PBI31-015')]
 class TC_PBI31_015_Test extends DuskTestCase
 {
-    use AlurE2EProyekKita;
+    use AlurE2EPenyerahan;
+    // use JedaDemonstrasiE2E; // Aktifkan saat demonstrasi (jeda antar aksi browser).
     use BerkasUjiPenyerahanE2E;
     use DataDefaultPbi16E2E;
     use MenjagaDatabaseE2E;
@@ -32,54 +34,73 @@ class TC_PBI31_015_Test extends DuskTestCase
     use PeninjauanHasilE2E;
 
     /**
-     * TC-PBI31-015 - Kesepakatan tidak Aktif (A) dan berubah tidak Aktif setelah halaman dibuka (B).
+     * TC-PBI31-015 - Riwayat kosong dan beberapa versi dengan catatan UMKM (A); riwayat baca saja, versi tidak dapat diubah/dihapus (B).
      */
-    public function test_TC_PBI31_015_kesepakatan_tidak_aktif_dan_berubah_saat_halaman_terbuka(): void
+    public function test_TC_PBI31_015_riwayat_versi_urut_dengan_catatan_dan_baca_saja(): void
     {
-        $this->browse(function (Browser $browser, Browser $lain) {
+        $this->browse(function (Browser $browser) {
             $kandidat = $this->siapkanKandidatTambahan($browser, 'PBI31 TC015');
-            $statusTidakAktif = ['draft', 'sent', 'rejected', 'cancelled'];
-            if ($this->buktiTerminTersedia()) {
-                $statusTidakAktif[] = 'completed';
-            }
-            $rencana = [];
-            foreach ($statusTidakAktif as $status) {
-                $rencana[$status] = ['status' => in_array($status, ['cancelled', 'completed'], true) ? 'active' : $status];
-            }
-            $rencana['aktif'] = [];
-            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, $rencana, 'TC31-015');
-            $this->batalkanLewatUi($lain, $kandidat, $k['cancelled']['kesepakatan']);
-            if (isset($k['completed'])) {
-                $this->serahkanVersi1UntukKesepakatan($browser, $kandidat, [$k['completed']]);
-                $this->umkmMemutuskanHasilLewatUi($browser, $k['completed'], 'approve', null, 1);
-                $this->selesaikanLewatUi($browser, $kandidat, $k['completed']['kesepakatan']);
-            }
-            $isian = [['result_link', 'https://figma.com/file/abc'], ['description', 'Hasil akhir.']];
+            $k = $this->siapkanKesepakatanLewatUi($browser, $kandidat, ['A' => [], 'B' => [], 'C' => []], 'TC31-015');
 
             $this->masukSebagaiKandidat($browser, $kandidat);
 
-            // A: form tidak tampil; request langsung ditolak dengan pesan sesuai status
-            foreach ($statusTidakAktif as $status) {
-                $this->bukaPenyerahanHasil($browser, $k[$status]['judul'])
-                    ->assertMissing('@form-penyerahan')
-                    ->assertSeeIn('@info-penyerahan', self::MSG_STATUS_KESEPAKATAN[$status]);
+            // A(i): riwayat kosong
+            $this->bukaPenyerahanHasil($browser, $k['A']['judul'])
+                ->assertSeeIn('@riwayat-kosong', 'Belum ada hasil pekerjaan yang diserahkan.');
 
-                $this->kirimPenyerahanLangsung($browser, $k[$status]['kesepakatan'], $isian)
-                    ->waitFor('@halaman-penyerahan')
-                    ->assertSeeIn('.al.bad', self::MSG_STATUS_KESEPAKATAN[$status]);
+            // A(ii): Versi 1 lewat UI, lalu revisi (PBI-32) dan Versi 2 (PBI-33) lewat UI
+            $this->serahkanVersi1LewatUi($browser, $k['B']['judul'], null, 'https://figma.com/file/v1', 'Versi pertama.');
+            $this->keluar($browser);
+            $this->umkmMemutuskanHasilLewatUi($browser, $k['B'], 'revision', 'Warna label terlalu gelap', 1);
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $this->kirimVersiPerbaikanLewatUi($browser, $k['B']['judul'], 2, null, 'https://figma.com/file/v2', 'Warna label diperbaiki.');
+            $rows = $this->penyerahanDb($k['B']['kesepakatan']);
 
-                $this->assertCount($status === 'completed' ? 1 : 0, $this->penyerahanDb($k[$status]['kesepakatan']), "Status {$status}: tidak boleh tersimpan.");
+            $this->bukaPenyerahanHasil($browser, $k['B']['judul'])
+                ->assertSeeIn('@status-versi-2', 'Menunggu Tinjauan')
+                ->assertSeeIn('@status-versi-1', 'Perlu Revisi')
+                ->assertSeeIn('@waktu-versi-1', $this->waktuVersiDiharapkan($rows[0]->submitted_at))
+                ->assertSeeIn('@catatan-versi-1', 'Catatan UMKM: Warna label terlalu gelap')
+                ->assertMissing('@riwayat-kosong');
+            $urutan = $browser->script(
+                "return [...document.querySelectorAll('[dusk=\"riwayat-versi\"] [dusk]')].map(e => e.getAttribute('dusk')).filter(d => /^versi-\\d+$/.test(d));"
+            )[0];
+            $this->assertSame(['versi-2', 'versi-1'], $urutan, 'Versi terbaru harus di atas.');
+
+            // B: kesepakatan Selesai dengan Versi 1 Disetujui -> baca saja
+            $this->serahkanVersi1LewatUi($browser, $k['C']['judul'], null, 'https://figma.com/file/final', 'Versi final.');
+            $vc = $this->penyerahanDb($k['C']['kesepakatan'])[0];
+            $this->keluar($browser);
+            $this->umkmMemutuskanHasilLewatUi($browser, $k['C'], 'approve', null, 1);
+            $ujiSelesai = $this->buktiTerminTersedia();
+            if ($ujiSelesai) {
+                $this->selesaikanLewatUi($browser, $kandidat, $k['C']['kesepakatan']);
+            }
+            $this->masukSebagaiKandidat($browser, $kandidat);
+            $sebelum = (array) $this->penyerahanDb($k['C']['kesepakatan'])[0];
+
+            $this->bukaPenyerahanHasil($browser, $k['C']['judul'])
+                ->assertMissing('@form-penyerahan')
+                ->assertSeeIn('@status-versi-1', 'Disetujui');
+            $this->assertSame(0, (int) $browser->script(
+                "return document.querySelectorAll('[dusk=\"riwayat-versi\"] button, [dusk=\"riwayat-versi\"] form').length;"
+            )[0], 'Riwayat Versi tidak boleh memiliki tombol ubah/hapus.');
+
+            $url = $this->urlPenyerahan($k['C']['kesepakatan']).'/'.$vc->id;
+            foreach (['PUT', 'DELETE'] as $metode) {
+                $this->bukaPenyerahanHasil($browser, $k['C']['judul']);
+                $this->kirimFormManipulasi($browser, $metode, $url, [['description', 'Diubah.']]);
+                $this->assertHalamanGalat404Atau405($browser);
+
+                // Request PUT/DELETE yang ditolak meninggalkan browser di halaman 404/405.
+                // Pulihkan halaman aplikasi sebelum iterasi berikutnya membuka navigasi.
+                $browser->visit($this->urlPenyerahan($k['C']['kesepakatan']))
+                    ->waitFor('@halaman-penyerahan');
             }
 
-            // B: dibatalkan setelah halaman dibuka
-            $this->bukaPenyerahanHasil($browser, $k['aktif']['judul']);
-            $this->isiFormPenyerahan($browser, null, 'https://figma.com/file/abc', 'Hasil akhir.');
-            $this->batalkanLewatUi($lain, $kandidat, $k['aktif']['kesepakatan']);
-            $this->kirimPenyerahan($browser)->assertSeeIn('.al.bad', self::MSG_STATUS_KESEPAKATAN['cancelled']);
-
-            $this->assertCount(0, $this->penyerahanDb($k['aktif']['kesepakatan']));
-            if (! isset($k['completed'])) {
-                $this->markTestIncomplete('Status Selesai belum diuji karena DUSK_BUKTI_TERMIN belum tersedia.');
+            $this->assertSame($sebelum, (array) $this->penyerahanDb($k['C']['kesepakatan'])[0], 'Data Versi 1 tidak boleh berubah.');
+            if (! $ujiSelesai) {
+                $this->markTestIncomplete('Riwayat diperiksa setelah persetujuan. Status Selesai memerlukan DUSK_BUKTI_TERMIN.');
             }
         });
     }
